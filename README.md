@@ -8,22 +8,25 @@
 
 ## 下载
 
-Windows 10 / 11，单文件免安装。下载后用 7-Zip / NanaZip 解压，双击 `CityLife.exe` 即可。
+Windows 10 / 11：单文件免安装，下载后用 7-Zip / NanaZip 解压，双击 `CityLife.exe` 即可。
 
-| 版本 | 文件 | 说明 |
-| --- | --- | --- |
-| v2026.11.28-6 | [CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | 最新：车门打开后走到门口直接上车，不用再按 E；下车也是走到车门就走出去。 |
-| v2026.11.28-5 | [CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | 历史版本：车窗真正通透：车身拆成上下两段，窗带后面不再是白壳，坐在车里能看到两侧的街景与楼体。 |
-| v2026.11.28-4 | [CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | 历史版本：新增公交系统：3 路环城线绕城一圈（全长约 474 m），两辆车对开发车、自动进站开门。 |
-| v2026.11.28-3 | [CityLife_windows_v2026.11.28-3.7z](releases/CityLife_windows_v2026.11.28-3.7z) | 历史版本：下载改为官网直链：点按钮直接下载，不再是浏览器内拼接分片。 |
-| v2026.11.28-2 | [CityLife_windows_v2026.11.28-2.7z](releases/CityLife_windows_v2026.11.28-2.7z) | 历史版本：上线官网：介绍、宣传与下载一页搞定。 |
-| v2026.11.28-1 | [CityLife_windows_v2026.11.28-1.7z](releases/CityLife_windows_v2026.11.28-1.7z) | 历史版本：首个 Windows 单文件 exe：资源内嵌，免安装。 |
+Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；左下虚拟摇杆，右下「跳 / 跑 / 乘车」按钮，右侧拖动转视角。
+
+| 版本 | Windows | Android | 说明 |
+| --- | --- | --- | --- |
+| v2026.11.28-7 | [CityLife_windows_v2026.11.28-7.7z](releases/CityLife_windows_v2026.11.28-7.7z) | [CityLife_android_v2026.11.28-7.7z](releases/CityLife_android_v2026.11.28-7.7z) | 最新：新增 Android 版（横屏 APK）：左下虚拟摇杆 + 右下“跳 / 跑 / 乘车”按钮，右侧拖动转视角。 |
+| v2026.11.28-6 | [CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | — | 历史版本：车门打开后走到门口直接上车，不用再按 E；下车也是走到车门就走出去。 |
+| v2026.11.28-5 | [CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | — | 历史版本：车窗真正通透：车身拆成上下两段，窗带后面不再是白壳，坐在车里能看到两侧的街景与楼体。 |
+| v2026.11.28-4 | [CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | — | 历史版本：新增公交系统：3 路环城线绕城一圈（全长约 474 m），两辆车对开发车、自动进站开门。 |
+| v2026.11.28-3 | [CityLife_windows_v2026.11.28-3.7z](releases/CityLife_windows_v2026.11.28-3.7z) | — | 历史版本：下载改为官网直链：点按钮直接下载，不再是浏览器内拼接分片。 |
+| v2026.11.28-2 | [CityLife_windows_v2026.11.28-2.7z](releases/CityLife_windows_v2026.11.28-2.7z) | — | 历史版本：上线官网：介绍、宣传与下载一页搞定。 |
+| v2026.11.28-1 | [CityLife_windows_v2026.11.28-1.7z](releases/CityLife_windows_v2026.11.28-1.7z) | — | 历史版本：首个 Windows 单文件 exe：资源内嵌，免安装。 |
 
 官网（只保留最新两版）：<https://xcrc.pages.dev>
 
 ## 现在能玩到什么
 
-- **第一人称漫游**：WASD / 方向键移动，Shift 加速，空格跳，鼠标看四周，ESC 菜单。
+- **第一人称漫游**：WASD / 方向键移动，Shift 加速，空格跳，鼠标看四周，ESC 菜单；安卓端为虚拟摇杆 + 触屏按钮。
 - **程序化城市**：街区、路面、路缘、楼体、窗户全部按画质档随机生成，越靠市中心楼越高。
 - **主菜单与设置**：主音量、鼠标灵敏度、全屏、三档画质、七档分辨率（1280×720 ～ 3840×2160），设置写进 `user://settings.cfg`。
 - **环城公交**：922 m 环线、4 辆车对开发车、4 个站台（小城广场 / 南门市场 / 咖啡馆街 / 旧书店），站牌灯箱带线路图、首末班与票价。
