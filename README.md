@@ -1,0 +1,70 @@
+# 小城日常 · City Life
+
+傍晚六点，街灯一盏盏亮起来。没有任务，没有倒计时——只是在这样一座小城里，走走停停。
+
+一个 Godot 4.5 做的第一人称 3D 城市漫游 Demo：程序化生成的小城、可以上下车的环城公交、能走动的车厢内饰。
+
+![街景](docs/hero.jpg)
+
+## 下载
+
+Windows 10 / 11，单文件免安装。下载后用 7-Zip / NanaZip 解压，双击 `CityLife.exe` 即可。
+
+| 版本 | 文件 | 说明 |
+| --- | --- | --- |
+| v2026.11.28-6 | [releases/CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | 最新：公交走真路面、自动上下车、车门真开洞 |
+| v2026.11.28-5 | [releases/CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | 车窗通透、车轮修复、站台碰撞 |
+| v2026.11.28-4 | [releases/CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | 首个公交版本 |
+| v2026.11.28-3 | [releases/CityLife_windows_v2026.11.28-3.7z](releases/CityLife_windows_v2026.11.28-3.7z) | 官网直链下载版本 |
+
+官网（只保留最新两版）：<https://xcrc.pages.dev>
+
+## 现在能玩到什么
+
+- **第一人称漫游**：WASD / 方向键移动，Shift 加速，空格跳，鼠标看四周，ESC 菜单。
+- **程序化城市**：街区、路面、路缘、楼体、窗户全部按画质档随机生成，越靠市中心楼越高。
+- **主菜单与设置**：主音量、鼠标灵敏度、全屏、三档画质、七档分辨率（1280×720 ～ 3840×2160），设置写进 `user://settings.cfg`。
+- **环城公交**：922 m 环线、4 辆车对开发车、4 个站台（小城广场 / 南门市场 / 咖啡馆街 / 旧书店），站牌灯箱带线路图、首末班与票价。
+- **能进车厢**：靠站开门后走到门口自动上车，车厢里可以自由走动（十排双人座椅、行李架、扶手、司机位、报站屏），随时走到车门下车。
+
+![车厢](docs/bus_int.jpg)
+![公交与站台](docs/bus_front.jpg)
+
+## 工程结构
+
+```
+game/            Godot 4.5 工程（scripts / scenes / shaders / assets）
+  scripts/city_builder.gd   程序化城市
+  scripts/bus.gd            公交建模与运行
+  scripts/bus_route.gd      环线生成（沿真实路网）
+  scripts/bus_stop.gd       站台与站牌
+  scripts/transit_system.gd 线路调度
+  tests/ tools/             自测与截图脚本
+site/            官网静态页（介绍 / 宣传 / 下载）
+releases/        历史版本安装包（7z）
+docs/            截图
+```
+
+## 本地运行与打包
+
+```bash
+# 运行（需要 Godot 4.5.x）
+godot --path game
+
+# 自测
+cd game && make test          # 主流程冒烟测试
+godot --headless --script res://tools/test_bus.gd   # 公交系统测试
+
+# 导出 Windows 单文件 exe
+cd game && make export-windows   # 产物在 game/build/windows/CityLife.exe
+```
+
+导出预设已把 `shots/ tools/ tests/ *.md build/` 排除在包外，exe 约 99 MB（资源全部内嵌，免安装）。
+
+## 版本记录
+
+见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 说明
+
+素材与代码为本项目自建（中文使用 Noto Sans SC 子集字体，遵循 SIL Open Font License）。这是个人练手 Demo，欢迎提 issue 说想加的玩法：生活向的小事、店铺、天气、日夜循环都在排队。

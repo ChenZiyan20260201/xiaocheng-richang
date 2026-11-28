@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小城日常 · CITY LIFE — 生活向 3D 城市漫游</title>
+<meta name="description" content="《小城日常》是一款生活向的 3D 城市漫游 Demo：在程序生成的小城里散步、看街灯亮起。Windows 版免费下载。">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top">
+    <span class="brand-mark">城</span>
+    <span class="brand-text">小城日常<em>CITY LIFE</em></span>
+  </a>
+  <nav class="nav-links">
+    <a href="#shots">截图</a>
+    <a href="#features">特性</a>
+    <a href="#download">下载</a>
+    <a href="#changelog">更新</a>
+  </nav>
+  <span class="nav-version" id="nav-version">v—</span>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <p class="eyebrow">生活向 3D 城市漫游 · DEMO</p>
+      <h1>小城日常</h1>
+      <p class="lead">傍晚六点，街灯一盏盏亮起来。没有任务，没有倒计时——<br>只是在这样一座小城里，走走停停。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#download">下载 Windows 版</a>
+        <a class="btn btn-ghost" href="#shots">看看街景</a>
+      </div>
+      <p class="hero-meta" id="hero-meta">Windows 10/11 · 单文件 · 免安装</p>
+    </div>
+  </section>
+
+  <section class="section" id="shots">
+    <div class="section-head">
+      <h2>街景</h2>
+      <p>全部为实际运行画面，无后期合成。</p>
+    </div>
+    <div class="shots">
+      <figure class="shot shot-wide">
+        <img src="assets/game.png" alt="街道视角：两侧楼房与亮起的窗户" loading="lazy">
+        <figcaption>傍晚的街道，窗户逐格亮起</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/menu.png" alt="主菜单画面" loading="lazy">
+        <figcaption>主菜单：城市俯视视角</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/settings.png" alt="设置面板" loading="lazy">
+        <figcaption>设置：音量、灵敏度、分辨率</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/spawn.jpg" alt="出生点：站在公交站台下，公交车进站" loading="lazy">
+        <figcaption>出生点：小城广场站台</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/bus_front.jpg" alt="公交车停靠在站台边" loading="lazy">
+        <figcaption>3 路环城线：公交进站开门</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/bus_int.jpg" alt="公交车厢内饰：座椅、扶手、报站屏" loading="lazy">
+        <figcaption>车厢内饰：座椅、扶手、报站屏</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/bus_sign.jpg" alt="站台站牌与线路图" loading="lazy">
+        <figcaption>站牌灯箱：线路图与当前站</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="section-head">
+      <h2>这一版有什么</h2>
+      <p>先把「走路」这件事做扎实，其他慢慢来。</p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <h3>第一人称漫游</h3>
+        <p>WASD / 方向键移动，Shift 加速，空格跳，ESC 呼出菜单。鼠标灵敏度可调。</p>
+      </article>
+      <article class="card">
+        <h3>程序生成的街区</h3>
+        <p>每次进入都是一座按街区网格长出来的城：越靠市中心楼越高，道路标线自动铺设。</p>
+      </article>
+      <article class="card">
+        <h3>会亮灯的窗</h3>
+        <p>窗户按世界坐标着色，随机点亮，走到哪都能看到别人的生活正在发生。</p>
+      </article>
+      <article class="card">
+        <h3>城里有公交了</h3>
+        <p>3 路环城线绕城一圈，4 个站台带雨棚、长椅与站牌灯箱；站牌上有线路图和当前站高亮。</p>
+      </article>
+      <article class="card">
+        <h3>能上车坐一段</h3>
+        <p>车门开时按 E 上车，切到车内视角看街景；到站开门再按 E 下车，站台就在车门边。</p>
+      </article>
+      <article class="card">
+        <h3>有内饰的车厢</h3>
+        <p>十排双人座椅、扶手立杆与顶部横杆、行李架、司机位与仪表台、投币箱、车内报站屏。</p>
+      </article>
+      <article class="card">
+        <h3>设置随手调</h3>
+        <p>主音量、鼠标灵敏度、全屏、画质，以及 1280×720 到 3840×2160 共 7 档分辨率。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section section-download" id="download">
+    <div class="download-card">
+      <div class="download-main">
+        <h2>下载《小城日常》</h2>
+        <p class="download-sub">Windows 版 · 单文件 exe，资源内嵌，解压即玩，不需要安装运行时。</p>
+        <ul class="specs">
+          <li><span>系统</span>Windows 10 / 11 64 位</li>
+          <li><span>文件</span><b id="spec-size">—</b></li>
+          <li><span>版本</span><b id="spec-version">v—</b></li>
+          <li><span>操作</span>键鼠</li>
+        </ul>
+        <a class="btn btn-primary btn-download" id="download-btn" href="#download" download>
+          <span class="btn-label">下载压缩包</span>
+        </a>
+        <p class="download-note" id="download-note">直链下载，解压后双击 <code>CityLife.exe</code> 即可。</p>
+        <p class="download-prev" id="download-prev" hidden></p>
+      </div>
+      <div class="download-aside">
+        <h3>本版说明</h3>
+        <ul class="notes">
+          <li>当前阶段有移动、主菜单、设置与公交环线；更多生活向玩法在后续版本加入。</li>
+          <li>出生点在小城广场站台，公交会自己按环线行驶、到站开门；按 E 上车 / 下车。</li>
+          <li>首次启动会按屏幕创建窗口，可在设置里切到 2560×1600 等分辨率。</li>
+          <li>配置保存在 <code>%APPDATA%\Godot\app_userdata\小城日常\settings.cfg</code>。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="changelog">
+    <div class="section-head">
+      <h2>更新记录</h2>
+      <p>更新日志永久保留；可下载的安装包只留最新两版，更早的自动下架。</p>
+    </div>
+    <ol class="changelog" id="changelog-list">
+      <li><b>加载中…</b><span>正在读取更新日志。</span></li>
+    </ol>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>《小城日常》· 生活向 3D 城市漫游 Demo · 引擎 Godot 4.5</p>
+  <p class="footer-dim">页面上的截图与文案会随版本更新。</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

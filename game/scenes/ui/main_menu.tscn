@@ -1,0 +1,131 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_city"]
+[ext_resource type="Script" path="res://scripts/menu_camera.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="4_settings"]
+[ext_resource type="Script" path="res://scripts/ui_scaler.gd" id="5_scaler"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_menu"]
+sky_top_color = Color(0.04, 0.08, 0.22, 1)
+sky_horizon_color = Color(0.9, 0.55, 0.38, 1)
+ground_bottom_color = Color(0.04, 0.04, 0.06, 1)
+ground_horizon_color = Color(0.26, 0.22, 0.22, 1)
+sun_angle_max = 16.0
+sky_curve = 0.1
+
+[sub_resource type="Sky" id="Sky_menu"]
+sky_material = SubResource("SkyMaterial_menu")
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 2
+sky = SubResource("Sky_menu")
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.55, 0.45, 0.42, 1)
+fog_density = 0.0028
+fog_sky_affect = 0.2
+ambient_light_source = 2
+ambient_light_color = Color(0.32, 0.4, 0.58, 1)
+ambient_light_energy = 0.58
+
+[node name="MainMenu" type="Node3D"]
+script = ExtResource("1_menu")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_menu")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 0)
+rotation_degrees = Vector3(-38, 46, 0)
+light_color = Color(1, 0.9, 0.76, 1)
+light_energy = 1.9
+
+[node name="City" type="Node3D" parent="."]
+script = ExtResource("2_city")
+grid_size = 5
+max_height = 78.0
+min_height = 14.0
+
+[node name="MenuCamera" type="Camera3D" parent="."]
+current = true
+fov = 66.0
+script = ExtResource("3_cam")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="UIRoot" type="Control" parent="UI"]
+offset_right = 1280.0
+offset_bottom = 720.0
+script = ExtResource("5_scaler")
+
+[node name="Shade" type="ColorRect" parent="UI/UIRoot"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.05, 0.5)
+
+[node name="Brand" type="VBoxContainer" parent="UI/UIRoot"]
+offset_left = 92.0
+offset_top = 150.0
+offset_right = 892.0
+offset_bottom = 300.0
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="UI/UIRoot/Brand"]
+layout_mode = 2
+text = "小城日常"
+
+[node name="Subtitle" type="Label" parent="UI/UIRoot/Brand"]
+layout_mode = 2
+text = "CITY LIFE · 3D DEMO"
+
+[node name="Menu" type="VBoxContainer" parent="UI/UIRoot"]
+offset_left = 94.0
+offset_top = 360.0
+offset_right = 414.0
+offset_bottom = 554.0
+theme_override_constants/separation = 12
+
+[node name="StartButton" type="Button" parent="UI/UIRoot/Menu"]
+layout_mode = 2
+text = "开始游戏"
+
+[node name="SettingsButton" type="Button" parent="UI/UIRoot/Menu"]
+layout_mode = 2
+text = "设置"
+
+[node name="QuitButton" type="Button" parent="UI/UIRoot/Menu"]
+layout_mode = 2
+text = "退出"
+
+[node name="Footer" type="Label" parent="UI/UIRoot"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 94.0
+offset_top = -52.0
+offset_right = 900.0
+offset_bottom = -24.0
+grow_vertical = 0
+text = "WASD 移动 · Shift 加速 · 空格跳跃 · ESC 菜单"
+
+[node name="Version" type="Label" parent="UI/UIRoot"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -52.0
+offset_right = -30.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "Godot 4.5.2"
+horizontal_alignment = 2
+
+[node name="SettingsPanel" parent="UI/UIRoot" instance=ExtResource("4_settings")]
+visible = false

@@ -1,0 +1,54 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://demo2d/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://demo2d/player_2d.gd" id="2_player"]
+[ext_resource type="PackedScene" path="res://demo2d/coin.tscn" id="3_coin"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_player"]
+radius = 22.0
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(640, 420)
+script = ExtResource("2_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+shape = SubResource("CircleShape2D_player")
+
+[node name="Coins" type="Node2D" parent="."]
+
+[node name="Coin1" parent="Coins" instance=ExtResource("3_coin")]
+position = Vector2(200, 160)
+
+[node name="Coin2" parent="Coins" instance=ExtResource("3_coin")]
+position = Vector2(1020, 180)
+
+[node name="Coin3" parent="Coins" instance=ExtResource("3_coin")]
+position = Vector2(300, 560)
+
+[node name="Coin4" parent="Coins" instance=ExtResource("3_coin")]
+position = Vector2(1080, 520)
+
+[node name="Coin5" parent="Coins" instance=ExtResource("3_coin")]
+position = Vector2(640, 120)
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="ScoreLabel" type="Label" parent="UI"]
+offset_left = 32.0
+offset_top = 24.0
+offset_right = 700.0
+offset_bottom = 76.0
+theme_override_font_sizes/font_size = 34
+text = "金币 0 / 5"
+
+[node name="HintLabel" type="Label" parent="UI"]
+offset_left = 34.0
+offset_top = 664.0
+offset_right = 800.0
+offset_bottom = 700.0
+theme_override_colors/font_color = Color(0.55, 0.61, 0.69, 1)
+theme_override_font_sizes/font_size = 20
+text = "方向键 / WASD 移动"

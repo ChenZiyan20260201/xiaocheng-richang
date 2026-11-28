@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.import.tmp
+.import/
+
+# 构建产物
+game/build/
+*.exe
+*.pck
+*.zip
+
+# 本地杂项
+.DS_Store
+__pycache__/
+.site-build-cache/

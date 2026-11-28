@@ -1,0 +1,126 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1_game"]
+[ext_resource type="Script" path="res://scripts/city_builder.gd" id="2_city"]
+[ext_resource type="PackedScene" path="res://scenes/game/player_3d.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="4_settings"]
+[ext_resource type="Script" path="res://scripts/ui_scaler.gd" id="5_scaler"]
+[ext_resource type="Script" path="res://scripts/transit_system.gd" id="6_transit"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_game"]
+sky_top_color = Color(0.07, 0.14, 0.34, 1)
+sky_horizon_color = Color(0.95, 0.62, 0.44, 1)
+ground_bottom_color = Color(0.05, 0.05, 0.07, 1)
+ground_horizon_color = Color(0.3, 0.25, 0.24, 1)
+sun_angle_max = 18.0
+sky_curve = 0.12
+
+[sub_resource type="Sky" id="Sky_game"]
+sky_material = SubResource("SkyMaterial_game")
+
+[sub_resource type="Environment" id="Environment_game"]
+background_mode = 2
+sky = SubResource("Sky_game")
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.6, 0.55, 0.55, 1)
+fog_density = 0.0032
+fog_sky_affect = 0.15
+ambient_light_source = 2
+ambient_light_color = Color(0.34, 0.42, 0.58, 1)
+ambient_light_energy = 0.6
+
+[node name="Game" type="Node3D"]
+process_mode = 3
+script = ExtResource("1_game")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_game")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0)
+rotation_degrees = Vector3(-42, 36, 0)
+light_color = Color(1, 0.93, 0.82, 1)
+light_energy = 1.9
+
+[node name="City" type="Node3D" parent="."]
+script = ExtResource("2_city")
+
+[node name="Transit" type="Node3D" parent="."]
+script = ExtResource("6_transit")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+process_mode = 1
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 150)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="UIRoot" type="Control" parent="HUD"]
+offset_right = 1280.0
+offset_bottom = 720.0
+script = ExtResource("5_scaler")
+
+[node name="HintLabel" type="Label" parent="HUD/UIRoot"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -70.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "WASD / 方向键 移动 · Shift 加速 · 空格 跳跃 · ESC 菜单"
+horizontal_alignment = 1
+
+[node name="PauseLayer" type="CanvasLayer" parent="."]
+visible = false
+
+[node name="UIRoot" type="Control" parent="PauseLayer"]
+offset_right = 1280.0
+offset_bottom = 720.0
+script = ExtResource("5_scaler")
+
+[node name="Shade" type="ColorRect" parent="PauseLayer/UIRoot"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.04, 0.6)
+
+[node name="Panel" type="PanelContainer" parent="PauseLayer/UIRoot"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -190.0
+offset_top = -196.0
+offset_right = 190.0
+offset_bottom = 196.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="PauseLayer/UIRoot/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="PauseLayer/UIRoot/Panel/Box"]
+layout_mode = 2
+text = "已暂停"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="PauseLayer/UIRoot/Panel/Box"]
+layout_mode = 2
+text = "继续游戏"
+
+[node name="SettingsButton" type="Button" parent="PauseLayer/UIRoot/Panel/Box"]
+layout_mode = 2
+text = "设置"
+
+[node name="MenuButton" type="Button" parent="PauseLayer/UIRoot/Panel/Box"]
+layout_mode = 2
+text = "返回主菜单"
+
+[node name="SettingsPanel" parent="PauseLayer/UIRoot" instance=ExtResource("4_settings")]
+visible = false
