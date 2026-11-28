@@ -14,7 +14,9 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2026.11.28-8 | [CityLife_windows_v2026.11.28-8.7z](releases/CityLife_windows_v2026.11.28-8.7z) | [CityLife_android_v2026.11.28-8.7z](releases/CityLife_android_v2026.11.28-8.7z) | 最新：修掉“从后门直接走出去会掉出地图”：以前人一旦迈出车门就脱离世界碰撞，一直往下掉；现在迈出门框当场算下车，落点自动贴地面（站台或路面）。 |
+| v2026.11.29-10 | [CityLife_windows_v2026.11.29-10.7z](releases/CityLife_windows_v2026.11.29-10.7z) | [CityLife_android_v2026.11.29-10.7z](releases/CityLife_android_v2026.11.29-10.7z) | 最新：地铁站整体精修：入口从街面到站厅重做成「14 级 → 1.72 m 休息平台 → 14 级」，每级带不锈钢防滑条，两侧墙面有线路色块、站名大字和“Metro Line 1”。 |
+| v2026.11.29-9 | [CityLife_windows_v2026.11.29-9.7z](releases/CityLife_windows_v2026.11.29-9.7z) | — | 历史版本：新增地铁 1 号线：沿城南主干道地下东西向跑，三站「小城广场 / 市图书馆 / 滨河公园」，街面有玻璃雨棚出入口和红色 M 灯箱。 |
+| v2026.11.28-8 | [CityLife_windows_v2026.11.28-8.7z](releases/CityLife_windows_v2026.11.28-8.7z) | [CityLife_android_v2026.11.28-8.7z](releases/CityLife_android_v2026.11.28-8.7z) | 历史版本：修掉“从后门直接走出去会掉出地图”：以前人一旦迈出车门就脱离世界碰撞，一直往下掉；现在迈出门框当场算下车，落点自动贴地面（站台或路面）。 |
 | v2026.11.28-7 | [CityLife_windows_v2026.11.28-7.7z](releases/CityLife_windows_v2026.11.28-7.7z) | [CityLife_android_v2026.11.28-7.7z](releases/CityLife_android_v2026.11.28-7.7z) | 历史版本：新增 Android 版（横屏 APK）：左下虚拟摇杆 + 右下“跳 / 跑 / 乘车”按钮，右侧拖动转视角。 |
 | v2026.11.28-6 | [CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | — | 历史版本：车门打开后走到门口直接上车，不用再按 E；下车也是走到车门就走出去。 |
 | v2026.11.28-5 | [CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | — | 历史版本：车窗真正通透：车身拆成上下两段，窗带后面不再是白壳，坐在车里能看到两侧的街景与楼体。 |
