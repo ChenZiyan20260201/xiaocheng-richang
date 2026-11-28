@@ -14,7 +14,8 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2026.11.28-7 | [CityLife_windows_v2026.11.28-7.7z](releases/CityLife_windows_v2026.11.28-7.7z) | [CityLife_android_v2026.11.28-7.7z](releases/CityLife_android_v2026.11.28-7.7z) | 最新：新增 Android 版（横屏 APK）：左下虚拟摇杆 + 右下“跳 / 跑 / 乘车”按钮，右侧拖动转视角。 |
+| v2026.11.28-8 | [CityLife_windows_v2026.11.28-8.7z](releases/CityLife_windows_v2026.11.28-8.7z) | [CityLife_android_v2026.11.28-8.7z](releases/CityLife_android_v2026.11.28-8.7z) | 最新：修掉“从后门直接走出去会掉出地图”：以前人一旦迈出车门就脱离世界碰撞，一直往下掉；现在迈出门框当场算下车，落点自动贴地面（站台或路面）。 |
+| v2026.11.28-7 | [CityLife_windows_v2026.11.28-7.7z](releases/CityLife_windows_v2026.11.28-7.7z) | [CityLife_android_v2026.11.28-7.7z](releases/CityLife_android_v2026.11.28-7.7z) | 历史版本：新增 Android 版（横屏 APK）：左下虚拟摇杆 + 右下“跳 / 跑 / 乘车”按钮，右侧拖动转视角。 |
 | v2026.11.28-6 | [CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | — | 历史版本：车门打开后走到门口直接上车，不用再按 E；下车也是走到车门就走出去。 |
 | v2026.11.28-5 | [CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | — | 历史版本：车窗真正通透：车身拆成上下两段，窗带后面不再是白壳，坐在车里能看到两侧的街景与楼体。 |
 | v2026.11.28-4 | [CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | — | 历史版本：新增公交系统：3 路环城线绕城一圈（全长约 474 m），两辆车对开发车、自动进站开门。 |
