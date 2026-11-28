@@ -12,10 +12,12 @@ Windows 10 / 11，单文件免安装。下载后用 7-Zip / NanaZip 解压，双
 
 | 版本 | 文件 | 说明 |
 | --- | --- | --- |
-| v2026.11.28-6 | [releases/CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | 最新：公交走真路面、自动上下车、车门真开洞 |
-| v2026.11.28-5 | [releases/CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | 车窗通透、车轮修复、站台碰撞 |
-| v2026.11.28-4 | [releases/CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | 首个公交版本 |
-| v2026.11.28-3 | [releases/CityLife_windows_v2026.11.28-3.7z](releases/CityLife_windows_v2026.11.28-3.7z) | 官网直链下载版本 |
+| v2026.11.28-6 | [CityLife_windows_v2026.11.28-6.7z](releases/CityLife_windows_v2026.11.28-6.7z) | 最新：车门打开后走到门口直接上车，不用再按 E；下车也是走到车门就走出去。 |
+| v2026.11.28-5 | [CityLife_windows_v2026.11.28-5.7z](releases/CityLife_windows_v2026.11.28-5.7z) | 历史版本：车窗真正通透：车身拆成上下两段，窗带后面不再是白壳，坐在车里能看到两侧的街景与楼体。 |
+| v2026.11.28-4 | [CityLife_windows_v2026.11.28-4.7z](releases/CityLife_windows_v2026.11.28-4.7z) | 历史版本：新增公交系统：3 路环城线绕城一圈（全长约 474 m），两辆车对开发车、自动进站开门。 |
+| v2026.11.28-3 | [CityLife_windows_v2026.11.28-3.7z](releases/CityLife_windows_v2026.11.28-3.7z) | 历史版本：下载改为官网直链：点按钮直接下载，不再是浏览器内拼接分片。 |
+| v2026.11.28-2 | [CityLife_windows_v2026.11.28-2.7z](releases/CityLife_windows_v2026.11.28-2.7z) | 历史版本：上线官网：介绍、宣传与下载一页搞定。 |
+| v2026.11.28-1 | [CityLife_windows_v2026.11.28-1.7z](releases/CityLife_windows_v2026.11.28-1.7z) | 历史版本：首个 Windows 单文件 exe：资源内嵌，免安装。 |
 
 官网（只保留最新两版）：<https://xcrc.pages.dev>
 
