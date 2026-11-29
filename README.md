@@ -14,7 +14,8 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2026.11.29-13 | [CityLife_windows_v2026.11.29-13.7z](releases/CityLife_windows_v2026.11.29-13.7z) | [CityLife_android_v2026.11.29-13.7z](releases/CityLife_android_v2026.11.29-13.7z) | 最新：楼梯重做成真正的踏步：之前楼梯底板贴着踏面铺，30 级台阶被糊成一整块白色斜坡；现在底板、侧板整体沉到踏步以下，踏步高度、踢面、防滑条一级一级都看得清，走上去也是一级一级。 |
+| v2026.11.29-14 | [CityLife_windows_v2026.11.29-14.7z](releases/CityLife_windows_v2026.11.29-14.7z) | [CityLife_android_v2026.11.29-14.7z](releases/CityLife_android_v2026.11.29-14.7z) | 最新：列车靠站只开朝站台那一侧的车门：之前车身两侧 18 组门板一起滑开，站在站台能看见背面那侧也敞着，现在非站台侧门板和挡门碰撞体全程闭合，屏蔽门也只在停靠的那一侧开。 |
+| v2026.11.29-13 | [CityLife_windows_v2026.11.29-13.7z](releases/CityLife_windows_v2026.11.29-13.7z) | [CityLife_android_v2026.11.29-13.7z](releases/CityLife_android_v2026.11.29-13.7z) | 历史版本：楼梯重做成真正的踏步：之前楼梯底板贴着踏面铺，30 级台阶被糊成一整块白色斜坡；现在底板、侧板整体沉到踏步以下，踏步高度、踢面、防滑条一级一级都看得清，走上去也是一级一级。 |
 | v2026.11.29-12 | [CityLife_windows_v2026.11.29-12.7z](releases/CityLife_windows_v2026.11.29-12.7z) | [CityLife_android_v2026.11.29-12.7z](releases/CityLife_android_v2026.11.29-12.7z) | 历史版本：官网新增「下一版进度」倒计时：接到新需求就把预估收工时间挂上去，没有需求时显示「当前未产生更新规划」；倒计时按实际难度上下浮动几秒，页面下方已注明这一点。 |
 | v2026.11.29-11 | [CityLife_windows_v2026.11.29-11.7z](releases/CityLife_windows_v2026.11.29-11.7z) | [CityLife_android_v2026.11.29-11.7z](releases/CityLife_android_v2026.11.29-11.7z) | 历史版本：屏蔽门补上整片碰撞，门关着时再也穿不过去；列车开门后门扇滑进侧槽，门洞留出完整通道。 |
 | v2026.11.29-10 | [CityLife_windows_v2026.11.29-10.7z](releases/CityLife_windows_v2026.11.29-10.7z) | [CityLife_android_v2026.11.29-10.7z](releases/CityLife_android_v2026.11.29-10.7z) | 历史版本：地铁站整体精修：入口从街面到站厅重做成「14 级 → 1.72 m 休息平台 → 14 级」，每级带不锈钢防滑条，两侧墙面有线路色块、站名大字和“Metro Line 1”。 |
