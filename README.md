@@ -14,7 +14,8 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2026.11.29-18 | [CityLife_windows_v2026.11.29-18.7z](releases/CityLife_windows_v2026.11.29-18.7z) | [CityLife_android_v2026.11.29-18.7z](releases/CityLife_android_v2026.11.29-18.7z) | 最新：屏蔽门每扇门的门楣上都加了导向牌：「往 小城广场 ① ←」/「往 滨河公园 ② →」，箭头按真实开行方向走，不再是贴在两扇门中间的固定段上。 |
+| v2.0.0 | [CityLife_windows_v2.0.0.7z](releases/CityLife_windows_v2.0.0.7z) | [CityLife_android_v2.0.0.7z](releases/CityLife_android_v2.0.0.7z) | 最新：版本号从 2026.11.29-xx 的流水号改成正式版本号，这一版是 v2.0.0：不是补丁，是加了一整套新玩法。 |
+| v2026.11.29-18 | [CityLife_windows_v2026.11.29-18.7z](releases/CityLife_windows_v2026.11.29-18.7z) | [CityLife_android_v2026.11.29-18.7z](releases/CityLife_android_v2026.11.29-18.7z) | 历史版本：屏蔽门每扇门的门楣上都加了导向牌：「往 小城广场 ① ←」/「往 滨河公园 ② →」，箭头按真实开行方向走，不再是贴在两扇门中间的固定段上。 |
 | v2026.11.29-17 | [CityLife_windows_v2026.11.29-17.7z](releases/CityLife_windows_v2026.11.29-17.7z) | [CityLife_android_v2026.11.29-17.7z](releases/CityLife_android_v2026.11.29-17.7z) | 历史版本：屏蔽门固定段上加了导向牌：白底牌面写着「往 小城广场」或「往 滨河公园」，右边是圆形站台号（1 号 / 2 号站台），再往外是开行方向箭头；牌面下半截是 1 号线三站线路图，本站那个点加粗、比别的点大一圈。 |
 | v2026.11.29-16 | [CityLife_windows_v2026.11.29-16.7z](releases/CityLife_windows_v2026.11.29-16.7z) | [CityLife_android_v2026.11.29-16.7z](releases/CityLife_android_v2026.11.29-16.7z) | 历史版本：西行列车开门开错边：车体为了反向行驶整体绕 Y 转了 180°，车身局部 z 也跟着翻，但门侧判定只算了轨道在哪一侧，没算这个 180°，结果只有东行那列车开对，西行那列开的是背对站台的门。现在按「轨道侧 × 行驶方向」算，两列车都只开朝站台的一侧。屏蔽门同步改成「开某一侧时把另一侧关回去」，换边停靠不会残留上一侧的开启状态。 |
 | v2026.11.29-15 | [CityLife_windows_v2026.11.29-15.7z](releases/CityLife_windows_v2026.11.29-15.7z) | [CityLife_android_v2026.11.29-15.7z](releases/CityLife_android_v2026.11.29-15.7z) | 历史版本：站台 PIDS 行尾那个红圈是「站台号」——同一个车站里的第几号站台（岛式站台两侧各是一个站台），不是线路上第几个车站。之前整屏每一行都印着 1；现在每行印的是那班车实际停靠的站台号：本站台侧是 2 号、对侧是 1 号，三行按「本站台下一班 / 对侧下一班 / 本站台再下一班」排，所以红圈会 2、1、2 这样跟着走。 |
