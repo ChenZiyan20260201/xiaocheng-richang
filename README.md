@@ -14,7 +14,8 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2.1.4 | [CityLife_windows_v2.1.4.7z](releases/CityLife_windows_v2.1.4.7z) | [CityLife_android_v2.1.4.7z](releases/CityLife_android_v2.1.4.7z) | 最新：修出入口顶上那块吊牌浮空：牌子原来挂在雨棚外面（雨棚前沿往前 0.8 米），两根吊杆往上够不到棚顶，看着就是两块牌子在空中飘。 |
+| v2.2.0 | [CityLife_windows_v2.2.0.7z](releases/CityLife_windows_v2.2.0.7z) | [CityLife_android_v2.2.0.7z](releases/CityLife_android_v2.2.0.7z) | 最新：地铁站旁两栋楼重做：西边一栋六层住宅「小城公寓 · 3 号楼」，东边一栋 33 层写字楼「小城国际」，两栋都占满整块街区，不再和随机楼重叠。 |
+| v2.1.4 | [CityLife_windows_v2.1.4.7z](releases/CityLife_windows_v2.1.4.7z) | [CityLife_android_v2.1.4.7z](releases/CityLife_android_v2.1.4.7z) | 历史版本：修出入口顶上那块吊牌浮空：牌子原来挂在雨棚外面（雨棚前沿往前 0.8 米），两根吊杆往上够不到棚顶，看着就是两块牌子在空中飘。 |
 | v2.1.3 | [CityLife_windows_v2.1.3.7z](releases/CityLife_windows_v2.1.3.7z) | [CityLife_android_v2.1.3.7z](releases/CityLife_android_v2.1.3.7z) | 历史版本：围栏加在出入口地上部分后部：梯井靠站房那一侧的临空边，沿整个洞口宽度（约 9 米）做一道玻璃栏板 + 扶手 + 立柱，两端接到原有左右侧栏板，把地上洞口围成三面闭合，只在雨棚那一侧留口子进出。 |
 | v2.1.2 | [CityLife_windows_v2.1.2.7z](releases/CityLife_windows_v2.1.2.7z) | [CityLife_android_v2.1.2.7z](releases/CityLife_android_v2.1.2.7z) | 历史版本：地铁站后面补上一圈人行护栏：站前广场靠街那一侧（含两个侧角）立起白色立柱 + 双横杆护栏，中间留 9 米宽的口子当过道，不会把人锁在广场里。 |
 | v2.1.1 | [CityLife_windows_v2.1.1.7z](releases/CityLife_windows_v2.1.1.7z) | [CityLife_android_v2.1.1.7z](releases/CityLife_android_v2.1.1.7z) | 历史版本：门楣导向牌的箭头改成跟着列车的真实开行方向走：列车往东开就是「← ① 往 滨河公园」，反过来开就翻成「往 小城广场 ① →」，不再固定一个方向。 |
