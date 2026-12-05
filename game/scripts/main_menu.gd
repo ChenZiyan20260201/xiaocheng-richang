@@ -52,6 +52,7 @@ func _ready() -> void:
 	quit_button.pressed.connect(_on_quit)
 	settings_panel.closed.connect(_on_settings_closed)
 	settings_panel.visible = false
+	start_button.text = "继续游戏" if Profile.has_last else "开始游戏"
 	start_button.grab_focus()
 
 

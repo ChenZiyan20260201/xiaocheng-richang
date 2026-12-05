@@ -36,6 +36,8 @@ var _prompt_cooldown := 0.0
 var _door_open: Dictionary = {}
 var touch_ui: CanvasLayer = null
 var _touch := false
+var _resumed := false
+var _last_timer := 0.8
 
 # --- 联机
 var _avatars := {}          # peer id -> RemotePlayer
@@ -76,6 +78,9 @@ func _ready() -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		hint_label.text = "自动演示：沿主街漫游"
 	else:
+		if _resumed:
+			var z: String = Profile.last_zone
+			hint_label.text = ("接着上次 · %s" % z) if z != "" else "接着上次的位置"
 		_fade_hint()
 
 
@@ -153,6 +158,15 @@ func _spawn_player() -> void:
 	var slot: int = 0
 	if Net.is_online():
 		slot = int(Net.my_id()) - 1
+	# 单机：接着上次收工时站的位置
+	if town != null and not Net.is_online() and Profile.has_last:
+		var lp: Vector3 = Profile.last_pos
+		if lp.y > -8.0 and lp.length() > 1.0:
+			player.global_position = lp + Vector3(0.0, 0.06, 0.0)
+			player.rotation = Vector3(0.0, Profile.last_yaw, 0.0)
+			player.velocity = Vector3.ZERO
+			_resumed = true
+			return
 	if town != null:
 		var sp: Transform3D = town.spawn_transform()
 		player.global_position = sp.origin + Vector3(float(slot % 3) * 1.1, 0.0, float(int(slot / 3.0)) * 1.1)
@@ -440,6 +454,11 @@ func _update_prompt() -> void:
 		return
 	var zone: String = town.zone_info(player.global_position) if town != null else ""
 	if town != null:
+		var lift: Lift = town.lift_at(player.global_position)
+		if lift != null:
+			hint_label.text = "%s · E 选楼层 · 运行中扶好" % lift.status_text()
+			hint_label.modulate.a = 1.0
+			return
 		if town.ui_open():
 			hint_label.text = "电脑已开机 · 查余额 / 打字赚钱 · Esc 关机"
 			hint_label.modulate.a = 1.0
@@ -461,7 +480,7 @@ func _update_prompt() -> void:
 			hint_label.text = "%s站 · 屏蔽门关闭 · 列车进站后自动开门" % st.station_name
 		hint_label.modulate.a = 1.0
 	elif zone != "":
-		hint_label.text = "%s · 走动看看 · 电梯厅按 E 选楼层" % zone
+		hint_label.text = "%s · 电梯厅按 E 呼叫，进轿厢再按 E 选楼层" % zone
 		hint_label.modulate.a = 1.0
 	else:
 		hint_label.text = "摇杆移动 · 右侧拖动转视角 · 跳 / 跑 / 乘车" if _touch else "WASD / 方向键 移动 · Shift 加速 · 空格 跳跃 · ESC 菜单"
@@ -773,6 +792,10 @@ func _process(delta: float) -> void:
 			_auto_transit()
 			_update_prompt()
 			_update_gates()
+		_last_timer -= delta
+		if _last_timer <= 0.0:
+			_last_timer = 0.8
+			_track_last()
 		return
 	_demo_time += delta
 	Input.action_press("move_up")
@@ -821,9 +844,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## 记住当前站位：站得稳、不在车/轿厢里才记，免得下次出生在半空
+func _track_last() -> void:
+	if town == null or _demo:
+		return
+	if _riding_bus != null or _riding_train != null:
+		return
+	if town.lift_at(player.global_position) != null:
+		return
+	if not player.is_on_floor():
+		return
+	var p: Vector3 = player.global_position
+	if p.y < -8.0:
+		return
+	Profile.note_last(p, player.rotation.y, town.zone_info(p))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_instance_valid(Profile) and town != null and not _demo:
+			_track_last()
+			Profile.save_profile()
+
+
 func _pause() -> void:
 	if pause_layer.visible:
 		return
+	_track_last()
+	Profile.save_profile()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().paused = true
 	pause_layer.visible = true
@@ -851,6 +899,8 @@ func _on_settings_closed() -> void:
 
 
 func _to_menu() -> void:
+	_track_last()
+	Profile.save_profile()
 	Net.leave()
 	get_tree().paused = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)

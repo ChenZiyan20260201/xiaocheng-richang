@@ -9,6 +9,7 @@ var _root: Control
 var _grid: GridContainer
 var _title: Label
 var _current := 1
+var _lift: Lift = null
 var _buttons := {}
 
 
@@ -52,7 +53,9 @@ func _ready() -> void:
 	head.add_child(close_btn)
 
 	var sub := Label.new()
-	sub.text = "两台电梯都在跑 · 选一层，门就开了"
+	sub.name = "Sub"
+	sub.text = "选一层：先关门，轿厢自己开上去，到站再开门"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UIStyle.style_body(sub, 16)
 	col.add_child(sub)
 
@@ -72,10 +75,17 @@ func _ready() -> void:
 		_buttons[f] = b
 
 
-func open(current_floor: int) -> void:
+func open(current_floor: int, lift: Lift = null) -> void:
 	_current = current_floor
+	_lift = lift
 	_root.visible = true
 	_title.text = "电梯 · 现在 %dF" % current_floor
+	var sub := _root.find_child("Sub", true, false) as Label
+	if sub != null:
+		if lift != null:
+			sub.text = "%s · 站好别贴门，到站先开门再出去" % lift.status_text()
+		else:
+			sub.text = "选一层：先关门，轿厢自己开上去，到站再开门"
 	for f in _buttons.keys():
 		var b: Button = _buttons[f]
 		b.disabled = int(f) == current_floor

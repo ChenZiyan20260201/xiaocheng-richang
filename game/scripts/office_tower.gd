@@ -25,6 +25,14 @@ var _body: StaticBody3D
 var pc_points: Array = []
 var pc_labels: Array = []
 var elev_points: Array = []
+var lifts: Array = []
+
+## 井道洞（楼板要挖掉，轿厢才好上下跑）
+func _shaft_holes() -> Array:
+	var out: Array = []
+	for cxv in CAB_X:
+		out.append([cxv - 1.16, cxv + 1.16, -0.05, 2.55])
+	return out
 
 
 func build() -> void:
@@ -38,6 +46,11 @@ func build() -> void:
 	_roof()
 	for f in range(1, FLOORS + 1):
 		elev_points.append(_hall_local(f))
+	for i in CAB_X.size():
+		var lift := Lift.new()
+		add_child(lift)
+		lift.setup(CAB_X[i], CAB_Z, FLOORS, FH, Y0, "A" if i == 0 else "B")
+		lifts.append(lift)
 
 
 func fy(f: int) -> float:
@@ -115,8 +128,11 @@ func _stairs_and_plates() -> void:
 		# 楼板铺满到达平台（楼梯不再另建平台），只挖梯段+中间平台的洞口
 		var hole_z0: float = SZ0 + 1.2
 		var hole_z1: float = SZ0 + 4.8
-		Bld.plate_hole(self, _body, -W * 0.5, W * 0.5, -D * 0.5, D * 0.5,
-			SX0, SX1, hole_z0, hole_z1, y, 0.22, "tile")
+		var holes: Array = [[SX0, SX1, hole_z0, hole_z1]]
+		for h in _shaft_holes():
+			holes.append(h)
+		Bld.plate_holes(self, _body, -W * 0.5, W * 0.5, -D * 0.5, D * 0.5,
+			holes, y, 0.22, "tile")
 		Geo.omni(self, Vector3((SX0 + SX1) * 0.5, y + FH - 0.6, SZ0 + 2.4),
 			Color(1.0, 0.95, 0.88), 1.7, 10.0)
 		# 楼梯间西侧与南侧墙
@@ -163,8 +179,6 @@ func _lobby() -> void:
 	Bld.label(self, "电梯\n1-33F", 0.0040, Vector3(-2.9, y + 1.55, 6.18), Vector3(0, 180, 0), Color(0.92, 0.96, 1.0))
 	Bld.label(self, "ELEVATOR", 0.0022, Vector3(-2.9, y + 1.05, 6.18), Vector3(0, 180, 0), Color(0.6, 0.85, 0.9))
 	# 电梯门 + 按钮
-	for cx in CAB_X:
-		Bld.elevator_door(self, cx, y, CAB_Z)
 	Bld.label(self, "%dF" % 1, 0.012, Vector3(-2.9, y + 2.85, CAB_Z + 0.02), Vector3(0, 180, 0),
 		Color(0.45, 0.78, 0.72))
 	# 大堂灯
@@ -181,8 +195,6 @@ func _floor_shell(f: int) -> void:
 	for lz in [-6.0, 0.0, 6.0]:
 		Geo.light_strip(self, Vector3(9.0, 0.06, 0.22), Vector3(0.0, y + FH - 0.16, lz))
 	# 电梯门（简化版）+ 呼叫柱
-	for cx in CAB_X:
-		Bld.elevator_door(self, cx, y, CAB_Z, 2.2, 2.3, f in [2, 3, 32, 33])
 	# 楼层牌
 	Bld.box(self, Vector3(1.2, 0.42, 0.06), Vector3(-2.9, y + 2.86, CAB_Z + 0.32), "dark")
 	Bld.label(self, "%dF" % f, 0.009, Vector3(-2.9, y + 2.86, CAB_Z + 0.36), Vector3(0, 180, 0),
@@ -213,8 +225,11 @@ func _floor_shell(f: int) -> void:
 func _office_floor() -> void:
 	var y: float = fy(TOP_FLOOR)
 	# 地面（绕开楼梯洞口，不然最后一跑被地砖盖住）
-	Bld.plate_hole(self, _body, -W * 0.5 + 0.3, W * 0.5 - 0.3, -D * 0.5 + 0.3, D * 0.5 - 0.3,
-		SX0, SX1, SZ0 + 1.2, SZ0 + 4.8, y + 0.06, 0.04, "tile")
+	var holes33: Array = [[SX0, SX1, SZ0 + 1.2, SZ0 + 4.8]]
+	for h in _shaft_holes():
+		holes33.append(h)
+	Bld.plate_holes(self, _body, -W * 0.5 + 0.3, W * 0.5 - 0.3, -D * 0.5 + 0.3, D * 0.5 - 0.3,
+		holes33, y + 0.06, 0.04, "tile")
 	# 顶棚（吊顶）
 	Bld.box(self, Vector3(W - 0.6, 0.03, D - 0.6), Vector3(0, y + FH - 0.25, 0), "ceiling")
 	# 顶棚灯（三排）
@@ -226,9 +241,7 @@ func _office_floor() -> void:
 			Vector3(9.5, y + FH - 0.55, 7.0), Vector3(-11.0, y + FH - 0.55, 1.0)]:
 		Geo.light_strip(self, Vector3(3.0, 0.06, 0.18), Vector3(lp.x, y + FH - 0.16, lp.z))
 		Geo.omni(self, lp, Color(1.0, 0.96, 0.90), 2.0, 14.0)
-	# 电梯门 + 楼层牌
-	for cx in CAB_X:
-		Bld.elevator_door(self, cx, y, CAB_Z, 2.2, 2.3, true)
+	# 楼层牌
 	Bld.box(self, Vector3(1.4, 0.42, 0.06), Vector3(-2.9, y + 2.86, CAB_Z + 0.32), "dark")
 	Bld.label(self, "33F", 0.009, Vector3(-2.9, y + 2.86, CAB_Z + 0.36), Vector3(0, 180, 0),
 		Color(0.55, 0.86, 0.78))

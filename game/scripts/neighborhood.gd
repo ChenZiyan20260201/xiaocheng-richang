@@ -19,8 +19,8 @@ var pc_ui: PcUI
 var floor_ui: FloorUI
 var _player: CharacterBody3D
 var _interacts: Array = []
-var _fade: ColorRect
 var _busy := false
+var _active_lift: Lift = null
 var _nearest: Dictionary = {}
 
 
@@ -39,7 +39,6 @@ func build(player: CharacterBody3D) -> void:
 	add_child(office)
 	office.build()
 
-	_build_fade()
 	_build_interacts()
 
 	pc_ui = PcUI.new()
@@ -52,18 +51,6 @@ func build(player: CharacterBody3D) -> void:
 	add_child(floor_ui)
 	floor_ui.picked.connect(_on_floor_picked)
 	floor_ui.closed.connect(_on_ui_closed)
-
-
-func _build_fade() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "FadeLayer"
-	layer.layer = 4
-	add_child(layer)
-	_fade = ColorRect.new()
-	_fade.color = Color(0.02, 0.03, 0.04, 0.0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_fade)
 
 
 func _build_interacts() -> void:
@@ -84,13 +71,23 @@ func _build_interacts() -> void:
 			"where": where,
 			"hint": "E · 用这台电脑（查余额 / 打字赚钱）",
 		})
-	# 33 层的电梯呼叫点
+	# 每层两台电梯各自的呼叫按钮
 	for f in range(1, 34):
+		for lift in office.lifts:
+			_interacts.append({
+				"pos": office.to_global(Vector3(lift.cx + 1.95, office.fy(f) + 0.06, OfficeTower.CAB_Z + 0.65)),
+				"kind": "lift_call",
+				"floor": f,
+				"lift": lift,
+				"hint": "",
+			})
+	# 轿厢里的楼层面板（位置跟着轿厢走）
+	for lift in office.lifts:
 		_interacts.append({
-			"pos": office.to_global(office.elev_points[f - 1]),
-			"kind": "elev",
-			"floor": f,
-			"hint": "E · 按电梯（选楼层）",
+			"node": lift.panel_marker,
+			"kind": "lift_in",
+			"lift": lift,
+			"hint": "",
 		})
 
 
@@ -104,11 +101,41 @@ func nearest(pos: Vector3, radius := 2.4) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := radius * radius
 	for it in _interacts:
-		var d: float = (it["pos"] as Vector3).distance_squared_to(pos)
-		if d < best_d:
-			best_d = d
-			best = it
-	return best
+		var p: Vector3
+		if it.has("node"):
+			var n: Node3D = it["node"]
+			if n == null or not is_instance_valid(n):
+				continue
+			p = n.global_position
+		else:
+			p = it["pos"]
+		var d: float = p.distance_squared_to(pos)
+		if d >= best_d:
+			continue
+		best_d = d
+		best = it
+	if best.is_empty():
+		return best
+	# 电梯相关的提示要按实时状态写
+	var out: Dictionary = best.duplicate()
+	match String(out.get("kind", "")):
+		"lift_call":
+			var lift: Lift = out["lift"]
+			out["hint"] = "E · 按 %s 号电梯（%s）" % [lift.tag, lift.status_text()]
+		"lift_in":
+			var lift2: Lift = out["lift"]
+			out["hint"] = "E · 轿厢面板 · 选楼层（%s）" % lift2.status_text()
+	return out
+
+
+## 玩家是否站在某台轿厢里（跟着轿厢动，不落账）
+func lift_at(pos: Vector3) -> Lift:
+	if office == null:
+		return null
+	for lift in office.lifts:
+		if lift.contains(pos):
+			return lift
+	return null
 
 
 ## 站位提示：告诉你现在在哪栋楼的第几层（不在楼里返回空串）
@@ -154,10 +181,15 @@ func try_interact() -> bool:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 			pc_ui.open(String(it["where"]))
 			return true
-		"elev":
+		"lift_call":
+			var lift: Lift = it["lift"]
+			lift.call_to(int(it["floor"]))
+			return true
+		"lift_in":
 			_player.set_control_enabled(false)
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-			floor_ui.open(int(it["floor"]))
+			_active_lift = it["lift"]
+			floor_ui.open(_active_lift.at_floor, _active_lift)
 			return true
 	return false
 
@@ -172,22 +204,9 @@ func _on_ui_closed() -> void:
 
 
 func _on_floor_picked(floor: int) -> void:
-	ride_to(floor)
-
-
-## 电梯换层：黑场 → 搬到目标层电梯厅 → 亮回来
-func ride_to(floor: int) -> void:
-	if _busy:
-		return
-	_busy = true
-	_player.set_control_enabled(false)
-	await _fade_to(1.0, 0.26)
-	var target: Vector3 = office.to_global(office.elev_points[clampi(floor, 1, 33) - 1])
-	_player.global_position = target + Vector3(0, 0.05, 0)
-	_player.velocity = Vector3.ZERO
-	await get_tree().create_timer(0.18).timeout
-	await _fade_to(0.0, 0.30)
-	_busy = false
+	# 不再瞬移：让轿厢自己关门、走、到站开门
+	if _active_lift != null:
+		_active_lift.go(floor)
 	_on_ui_closed()
 
 
@@ -195,7 +214,3 @@ func _is_touch() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 
 
-func _fade_to(alpha: float, sec: float) -> void:
-	var tw := create_tween()
-	tw.tween_property(_fade, "color:a", alpha, sec)
-	await tw.finished

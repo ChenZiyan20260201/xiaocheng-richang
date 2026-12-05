@@ -102,6 +102,42 @@ static func plate_hole(parent: Node3D, body: StaticBody3D, x0: float, x1: float,
 		solid(parent, body, Vector3(x1 - hx1, thick, hz1 - hz0), Vector3((hx1 + x1) * 0.5, cy, (hz0 + hz1) * 0.5), key)
 
 
+## 楼板多洞：holes 为 [[hx0,hx1,hz0,hz1], ...]，按禁区切成小块
+static func plate_holes(parent: Node3D, body: StaticBody3D, x0: float, x1: float, z0: float, z1: float,
+		holes: Array, y: float, thick: float, key: String) -> void:
+	var zs: Array = [z0, z1]
+	for h in holes:
+		zs.append(clampf(float(h[2]), z0, z1))
+		zs.append(clampf(float(h[3]), z0, z1))
+	zs.sort()
+	for i in zs.size() - 1:
+		var za: float = zs[i]
+		var zb: float = zs[i + 1]
+		if zb - za < 0.01:
+			continue
+		var zc: float = (za + zb) * 0.5
+		var xs: Array = [x0, x1]
+		for h in holes:
+			if float(h[2]) < zc and float(h[3]) > zc:
+				xs.append(clampf(float(h[0]), x0, x1))
+				xs.append(clampf(float(h[1]), x0, x1))
+		xs.sort()
+		for j in xs.size() - 1:
+			var xa: float = xs[j]
+			var xb: float = xs[j + 1]
+			if xb - xa < 0.01:
+				continue
+			var xc: float = (xa + xb) * 0.5
+			var cut := false
+			for h in holes:
+				if xc > float(h[0]) and xc < float(h[1]) and zc > float(h[2]) and zc < float(h[3]):
+					cut = true
+			if cut:
+				continue
+			solid(parent, body, Vector3(xb - xa, thick, zb - za),
+				Vector3((xa + xb) * 0.5, y - thick * 0.5, zc), key)
+
+
 ## 双跑楼梯：核心筒 x0..x0+w / z0..z0+d（d 至少 4.8），每层两跑，各 9 级
 ## 北端平台 z0..z0+1.2（与楼板同高），梯段 z0+1.2..z0+3.6，中间休息平台 z0+3.6..z0+4.8
 static func stairs(parent: Node3D, body: StaticBody3D, origin: Vector3, floors: int, fh: float,
@@ -224,6 +260,18 @@ static func elevator_door(parent: Node3D, cx: float, floor_y: float, z: float, w
 	if detailed:
 		box(parent, Vector3(0.14, 1.05, 0.10), Vector3(cx + w * 0.5 + 0.85, floor_y + 0.52, z + 0.30), "steel")
 		box(parent, Vector3(0.10, 0.10, 0.04), Vector3(cx + w * 0.5 + 0.85, floor_y + 0.94, z + 0.36), "sign")
+	return Vector3(cx, floor_y, z + 1.05)
+
+
+## 电梯门框 + 门楣楼层显示 + 呼叫柱（不含门扇；门扇由 Lift 建，好做开合动画）
+static func elevator_frame(parent: Node3D, cx: float, floor_y: float, z: float, w := 2.2, h := 2.3) -> Vector3:
+	box(parent, Vector3(w + 0.5, 0.18, 0.70), Vector3(cx, floor_y + h + 0.09, z), "steel")
+	for sx in [-1.0, 1.0]:
+		box(parent, Vector3(0.25, h, 0.70), Vector3(cx + sx * (w * 0.5 + 0.12), floor_y + h * 0.5, z), "steel")
+	box(parent, Vector3(0.9, 0.22, 0.06), Vector3(cx, floor_y + h + 0.40, z + 0.36), "dark")
+	# 呼叫柱（右侧）
+	box(parent, Vector3(0.14, 1.05, 0.10), Vector3(cx + w * 0.5 + 0.85, floor_y + 0.52, z + 0.30), "steel")
+	box(parent, Vector3(0.10, 0.10, 0.04), Vector3(cx + w * 0.5 + 0.85, floor_y + 0.94, z + 0.36), "sign")
 	return Vector3(cx, floor_y, z + 1.05)
 
 
