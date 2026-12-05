@@ -14,7 +14,7 @@ Android：横屏 APK（minSdk 24 / targetSdk 35，arm64），解压后安装；�
 
 | 版本 | Windows | Android | 说明 |
 | --- | --- | --- | --- |
-| v2.3.0 | [CityLife_windows_v2.3.0.7z](releases/CityLife_windows_v2.3.0.7z) | [CityLife_android_v2.3.0.7z](releases/CityLife_android_v2.3.0.7z) | 最新：官网多了账号系统：右上角「登录」可以注册和登录，账号密码存在 Cloudflare 的 KV 里，密码只存加盐哈希（PBKDF2-SHA256 揉 12 万次），明文密码不上服务器也不落盘；登录状态用 30 天的凭证保持，关掉网页再打开还是登录着。 |
+| v2.3.0 | [CityLife_windows_v2.3.0.7z](releases/CityLife_windows_v2.3.0.7z) | [CityLife_android_v2.3.0.7z](releases/CityLife_android_v2.3.0.7z) | 最新：官网多了账号系统：右上角「登录」可以注册和登录，账号密码存在 Cloudflare 的 KV 里，密码只存加盐哈希（PBKDF2-SHA256 揉 10 万次），明文密码不上服务器也不落盘；登录状态用 30 天的凭证保持，关掉网页再打开还是登录着。 |
 | v2.2.2 | [CityLife_windows_v2.2.2.7z](releases/CityLife_windows_v2.2.2.7z) | [CityLife_android_v2.2.2.7z](releases/CityLife_android_v2.2.2.7z) | 历史版本：车厢连接处不再漏人：原来两节车之间那块补板比车厢地板高 7 厘米、窄 20 厘米，走过去像踩空；现在补板和车厢地板同高同宽，另外整列车铺了一条从车头到车尾贯通的碰撞地板，接缝处再怎么走都踩得实。 |
 | v2.2.1 | [CityLife_windows_v2.2.1.7z](releases/CityLife_windows_v2.2.1.7z) | [CityLife_android_v2.2.1.7z](releases/CityLife_android_v2.2.1.7z) | 历史版本：补出入口：住宅东立面 1F 原来根本没开门（判断写成了 f==0，永远不成立），整栋楼没门也没门厅——现在有雨棚、两根立柱、往外开的玻璃门、两侧落地窗，门厅里有信箱、公告栏、长椅、绿植和楼名牌。写字楼 1F 的玻璃幕墙原来有一道 1.05 米高的窗下墙横在门洞前面，看着有门其实进不去，已经把这面墙让开了。 |
 | v2.2.0 | [CityLife_windows_v2.2.0.7z](releases/CityLife_windows_v2.2.0.7z) | [CityLife_android_v2.2.0.7z](releases/CityLife_android_v2.2.0.7z) | 历史版本：地铁站旁两栋楼重做：西边一栋六层住宅「小城公寓 · 3 号楼」，东边一栋 33 层写字楼「小城国际」，两栋都占满整块街区，不再和随机楼重叠。 |
