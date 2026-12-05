@@ -10,7 +10,9 @@ var _grid: GridContainer
 var _title: Label
 var _current := 1
 var _lift: Lift = null
+var _sub: Label = null
 var _buttons := {}
+var _marked := -1
 
 
 func _ready() -> void:
@@ -58,6 +60,7 @@ func _ready() -> void:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UIStyle.style_body(sub, 16)
 	col.add_child(sub)
+	_sub = sub
 
 	_grid = GridContainer.new()
 	_grid.columns = 6
@@ -76,23 +79,47 @@ func _ready() -> void:
 
 
 func open(current_floor: int, lift: Lift = null) -> void:
-	_current = current_floor
 	_lift = lift
+	if lift != null:
+		current_floor = lift.car_floor()
+	_current = current_floor
 	_root.visible = true
 	_title.text = "电梯 · 现在 %dF" % current_floor
-	var sub := _root.find_child("Sub", true, false) as Label
-	if sub != null:
+	if _sub != null:
 		if lift != null:
-			sub.text = "%s · 站好别贴门，到站先开门再出去" % lift.status_text()
+			_sub.text = "%s · 站好别贴门，到站先开门再出去" % lift.status_text()
 		else:
-			sub.text = "选一层：先关门，轿厢自己开上去，到站再开门"
-	for f in _buttons.keys():
-		var b: Button = _buttons[f]
-		b.disabled = int(f) == current_floor
-		if int(f) == current_floor:
-			b.text = "%dF  现在" % f
-		else:
-			b.text = "%dF" % f
+			_sub.text = "选一层：先关门，轿厢自己开上去，到站再开门"
+	_mark_current(current_floor)
+
+
+## 把「现在」标记挪到真正所在的那层（面板开着、轿厢路过好几层也跟着动）
+func _mark_current(f: int) -> void:
+	if f == _marked:
+		return
+	if _buttons.has(_marked):
+		var old: Button = _buttons[_marked]
+		old.text = "%dF" % _marked
+		old.disabled = false
+	_marked = f
+	if _buttons.has(f):
+		var cur: Button = _buttons[f]
+		cur.text = "%dF  现在" % f
+		cur.disabled = true
+
+
+## 面板开着的时候也跟着轿厢走，楼层数一直是真的
+func _process(_delta: float) -> void:
+	if not _root.visible or _lift == null:
+		return
+	if not is_instance_valid(_lift):
+		_lift = null
+		return
+	var f: int = _lift.car_floor()
+	_title.text = "电梯 · 现在 %dF" % f
+	_mark_current(f)
+	if _sub != null:
+		_sub.text = "%s · 站好别贴门，到站先开门再出去" % _lift.status_text()
 
 
 func close() -> void:

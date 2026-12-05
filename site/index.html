@@ -246,10 +246,10 @@
     </form>
     <div class="auth-done" id="auth-done" hidden>
       <p class="auth-hello">已登录：<b id="auth-who">—</b></p>
-      <p class="auth-hint">打开游戏，在主菜单点「账号」用同一组账号密码登录；每个账号的存档分开保存在本机。</p>
+      <p class="auth-hint">打开游戏，在主菜单点「账号」用同一组账号密码登录；登录后进度会存到云端，每个账号各一份，换台电脑接着玩。</p>
       <button class="btn btn-ghost" id="auth-logout" type="button">退出登录</button>
     </div>
-    <p class="auth-tip">账号只用来登录，游戏里的钱和进度都保存在你自己的电脑上（Windows：用户目录下的 AppData\Roaming\Godot\app_userdata\小城日常）。</p>
+    <p class="auth-tip">钱和进度以云端为准（Cloudflare KV，按账号分开），本机还留一份缓存，断网照常玩、联网自动补传。游戏每次开起来、登录后也会顺手检查有没有新版本。</p>
   </div>
 </div>
 

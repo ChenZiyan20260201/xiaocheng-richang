@@ -186,6 +186,70 @@ func _style_ui() -> void:
 		UIStyle.style_button(button)
 	UIStyle.style_panel(pause_panel, 30)
 	UIStyle.style_title($PauseLayer/UIRoot/Panel/Box/Title, 32)
+	_build_pause_extras()
+
+
+## 暂停面板里直接给一条灵敏度滑杆 + 云端保存状态
+var _sens_slider: HSlider = null
+var _sens_value: Label = null
+var _cloud_label: Label = null
+var _saving_out := false
+
+
+func _build_pause_extras() -> void:
+	var box: VBoxContainer = $PauseLayer/UIRoot/Panel/Box
+	var row := HBoxContainer.new()
+	row.name = "SensRow"
+	row.add_theme_constant_override("separation", 12)
+	var cap := Label.new()
+	cap.text = "视角灵敏度"
+	UIStyle.style_body(cap, 17)
+	cap.custom_minimum_size = Vector2(110.0, 0.0)
+	row.add_child(cap)
+	_sens_slider = HSlider.new()
+	_sens_slider.min_value = 5.0
+	_sens_slider.max_value = 200.0
+	_sens_slider.step = 1.0
+	_sens_slider.value = Settings.mouse_sensitivity * 100.0
+	_sens_slider.custom_minimum_size = Vector2(150.0, 26.0)
+	_sens_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sens_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_sens_slider)
+	_sens_value = Label.new()
+	_sens_value.text = "%.2f" % Settings.mouse_sensitivity
+	UIStyle.style_body(_sens_value, 16)
+	_sens_value.custom_minimum_size = Vector2(52.0, 0.0)
+	_sens_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_sens_value)
+	box.add_child(row)
+	box.move_child(row, to_menu_button.get_index())
+
+	_cloud_label = Label.new()
+	_cloud_label.name = "CloudLabel"
+	_cloud_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cloud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.style_body(_cloud_label, 14)
+	_cloud_label.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+	box.add_child(_cloud_label)
+	box.move_child(_cloud_label, to_menu_button.get_index())
+
+	_sens_slider.value_changed.connect(_on_pause_sensitivity)
+	_refresh_cloud_label()
+
+
+func _on_pause_sensitivity(value: float) -> void:
+	Settings.set_mouse_sensitivity(value / 100.0)
+	if _sens_value != null:
+		_sens_value.text = "%.2f" % Settings.mouse_sensitivity
+
+
+func _refresh_cloud_label() -> void:
+	if _cloud_label == null:
+		return
+	if not Account.is_logged_in():
+		_cloud_label.text = "未登录 · 进度只存在本机"
+		return
+	_cloud_label.text = Profile.cloud_text if Profile.cloud_text != "" else "云端存档 · 登录中"
 
 
 func _fade_hint() -> void:
@@ -876,6 +940,11 @@ func _pause() -> void:
 	get_tree().paused = true
 	pause_layer.visible = true
 	pause_panel.visible = true
+	if _sens_slider != null:
+		_sens_slider.set_value_no_signal(Settings.mouse_sensitivity * 100.0)
+	if _sens_value != null:
+		_sens_value.text = "%.2f" % Settings.mouse_sensitivity
+	_refresh_cloud_label()
 	resume_button.grab_focus()
 
 
@@ -899,8 +968,25 @@ func _on_settings_closed() -> void:
 
 
 func _to_menu() -> void:
+	if _saving_out:
+		return
+	_saving_out = true
 	_track_last()
 	Profile.save_profile()
+	var title: Label = $PauseLayer/UIRoot/Panel/Box/Title
+	for b in [resume_button, pause_settings_button, to_menu_button]:
+		b.disabled = true
+	if Account.is_logged_in():
+		title.text = "正在保存到云端…"
+		_refresh_cloud_label()
+		var res: Dictionary = await Profile.push_cloud()
+		_refresh_cloud_label()
+		if not bool(res.get("ok", false)):
+			title.text = "云端没存上，已存本机"
+			await get_tree().create_timer(0.9).timeout
+	else:
+		title.text = "已保存到本机"
+		await get_tree().create_timer(0.4).timeout
 	Net.leave()
 	get_tree().paused = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)

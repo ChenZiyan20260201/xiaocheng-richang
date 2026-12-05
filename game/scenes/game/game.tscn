@@ -120,7 +120,7 @@ text = "设置"
 
 [node name="MenuButton" type="Button" parent="PauseLayer/UIRoot/Panel/Box"]
 layout_mode = 2
-text = "返回主菜单"
+text = "保存并退出至主界面"
 
 [node name="SettingsPanel" parent="PauseLayer/UIRoot" instance=ExtResource("4_settings")]
 visible = false

@@ -1,12 +1,14 @@
 extends Node
-## 账号：官网注册、游戏里登录，凭证和存档都留在本机（user://）。
-## 接口与官网共用：POST /api/login、GET /api/me
+## 账号：官网注册、游戏里登录；账号本身留在本机，进度存云端（每个账号一份）。
+## 接口与官网共用：POST /api/login、GET /api/me、GET/PUT /api/save、GET /api/version
 
 const API := "https://xcrc.pages.dev/api"
 const PATH := "user://account.cfg"
 const PROFILE_DIR := "user://profiles"
 
 signal changed
+## 云端存档状态变化（成功/失败），给界面提示用
+signal cloud_state(text: String, ok: bool)
 
 var user_name := ""
 var token := ""
@@ -122,3 +124,97 @@ func logout() -> void:
 	token = ""
 	save_account()
 	changed.emit()
+
+
+# ---------------- 通用请求 ----------------
+## 发一个 JSON 请求，返回 {ok, code, data, error}
+func _request_json(method: int, path: String, payload: Variant = null, timeout := 15.0) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.timeout = timeout
+	add_child(http)
+	var headers := PackedStringArray(["content-type: application/json"])
+	if token != "":
+		headers.append("authorization: Bearer %s" % token)
+	var body := "" if payload == null else JSON.stringify(payload)
+	var err := http.request(API + path, headers, method, body)
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "code": 0, "data": null, "error": "网络请求发不出去（%d）" % err}
+	var res: Array = await http.request_completed
+	http.queue_free()
+	if int(res[0]) != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "code": 0, "data": null, "error": "连不上服务器，检查一下网络"}
+	var code := int(res[1])
+	var text := (res[3] as PackedByteArray).get_string_from_utf8()
+	var data: Variant = JSON.parse_string(text)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {"ok": false, "code": code, "data": null, "error": "服务器返回异常（%d）" % code}
+	var info: Dictionary = data
+	if not bool(info.get("ok", false)):
+		return {"ok": false, "code": code, "data": info,
+			"error": String(info.get("error", "请求失败（%d）" % code))}
+	return {"ok": true, "code": code, "data": info, "error": ""}
+
+
+## 检查更新：拿站点上最新版本号，和本机比
+func check_update() -> Dictionary:
+	var res: Dictionary = await _request_json(HTTPClient.METHOD_GET, "/version", null, 10.0)
+	if not bool(res.get("ok", false)):
+		return {"ok": false, "error": String(res.get("error", "检查更新失败")), "newer": false}
+	var info: Dictionary = res["data"]
+	var latest := String(info.get("latest", ""))
+	var mine := String(ProjectSettings.get_setting("application/config/version", ""))
+	var notes: Array = []
+	if info.get("notes") is Array:
+		notes = info["notes"]
+	return {
+		"ok": true,
+		"newer": _newer(latest, mine),
+		"latest": latest,
+		"mine": mine,
+		"title": String(info.get("title", "")),
+		"notes": notes,
+		"error": "",
+	}
+
+
+## 简单比较 x.y.z，latest 比 mine 新就返回 true
+func _newer(latest: String, mine: String) -> bool:
+	var a := latest.split(".")
+	var b := mine.split(".")
+	for i in maxi(a.size(), b.size()):
+		var x := int(a[i]) if i < a.size() else 0
+		var y := int(b[i]) if i < b.size() else 0
+		if x > y:
+			return true
+		if x < y:
+			return false
+	return false
+
+
+## 拉云端存档：{ok, empty, save, error}
+func cloud_pull() -> Dictionary:
+	if not is_logged_in():
+		return {"ok": false, "empty": true, "save": null, "error": "没有登录"}
+	var res: Dictionary = await _request_json(HTTPClient.METHOD_GET, "/save", null, 15.0)
+	if not bool(res.get("ok", false)):
+		cloud_state.emit(String(res.get("error", "读取云端存档失败")), false)
+		return {"ok": false, "empty": true, "save": null, "error": String(res.get("error", ""))}
+	var info: Dictionary = res["data"]
+	var save: Variant = info.get("save", null)
+	return {"ok": true, "empty": bool(info.get("empty", save == null)),
+		"save": save, "error": ""}
+
+
+## 推云端存档：payload 由 Profile 组装
+func cloud_push(payload: Dictionary, version: String) -> Dictionary:
+	if not is_logged_in():
+		return {"ok": false, "error": "没有登录"}
+	var body := {"data": payload, "version": version,
+		"updated_at": String(payload.get("updated_at", ""))}
+	var res: Dictionary = await _request_json(HTTPClient.METHOD_PUT, "/save", body, 20.0)
+	if not bool(res.get("ok", false)):
+		cloud_state.emit("云端保存失败：%s" % String(res.get("error", "")), false)
+		return {"ok": false, "error": String(res.get("error", ""))}
+	cloud_state.emit("已保存到云端", true)
+	return {"ok": true, "error": ""}

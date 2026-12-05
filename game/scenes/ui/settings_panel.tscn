@@ -74,7 +74,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 min_value = 5.0
-max_value = 150.0
+max_value = 200.0
 step = 1.0
 value = 30.0
 
@@ -127,7 +127,7 @@ size_flags_horizontal = 3
 [node name="Hint" type="Label" parent="Margin/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "画质影响楼房数量、阴影与抗锯齿，改动会立即保存。"
+text = "画质影响楼房数量、阴影与抗锯齿；视角灵敏度也可以直接按 ESC 在暂停菜单里调。改动会立即保存。"
 autowrap_mode = 3
 
 [node name="Spacer" type="Control" parent="Margin/Box"]

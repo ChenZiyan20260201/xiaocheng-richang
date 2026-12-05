@@ -11,7 +11,7 @@ const NAME_RE = /^[\w\u4e00-\u9fa5]{3,16}$/;
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, authorization",
-  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
 };
 
 function json(data, status = 200) {
@@ -86,6 +86,20 @@ async function newSession(env, name, key) {
   return token;
 }
 
+// 从 Authorization: Bearer <token> 取当前会话，取不到返回 {token:"", sess:null}
+async function readSession(env, request) {
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return { token: "", sess: null };
+  const raw = await env.USERS.get("sess:" + token);
+  if (!raw) return { token, sess: null };
+  try {
+    return { token, sess: JSON.parse(raw) };
+  } catch {
+    return { token, sess: null };
+  }
+}
+
 async function handleApi(request, env, url) {
   const path = url.pathname.replace(/\/+$/, "");
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -158,6 +172,62 @@ async function handleApi(request, env, url) {
     const token = auth.replace(/^Bearer\s+/i, "").trim();
     if (token) await env.USERS.delete("sess:" + token);
     return json({ ok: true });
+  }
+
+  // ---- 云存档：每个账号一份，键 save:<user key>
+  // 存 { name, updated_at, version, data }
+  if (path === "/api/save" && (request.method === "GET" || request.method === "PUT" || request.method === "POST")) {
+    const { sess } = await readSession(env, request);
+    if (!sess) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+    const key = "save:" + sess.key;
+
+    if (request.method === "GET") {
+      const raw = await env.USERS.get(key);
+      if (!raw) return json({ ok: true, empty: true, save: null });
+      try {
+        return json({ ok: true, empty: false, save: JSON.parse(raw) });
+      } catch {
+        return json({ ok: true, empty: true, save: null });
+      }
+    }
+
+    const body = await readBody(request);
+    const data = body && body.data;
+    if (!data || typeof data !== "object") {
+      return json({ ok: false, error: "存档内容不合法" }, 400);
+    }
+    const packed = JSON.stringify({
+      name: sess.name,
+      updated_at: String(body.updated_at || new Date().toISOString()),
+      version: String(body.version || ""),
+      data,
+    });
+    if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大" }, 413);
+    await env.USERS.put(key, packed);
+    return json({ ok: true, updated_at: String(body.updated_at || ""), bytes: packed.length });
+  }
+
+  // ---- 检查更新：直接读站点上的 changelog.json，保持单一来源
+  if (path === "/api/version" && request.method === "GET") {
+    let list = null;
+    try {
+      const res = await env.ASSETS.fetch(new URL("/changelog.json", url).toString());
+      if (res.ok) list = await res.json();
+    } catch {
+      list = null;
+    }
+    if (!Array.isArray(list) || list.length === 0) {
+      return json({ ok: false, error: "版本信息暂时读不到" }, 503);
+    }
+    const latest = list[0];
+    return json({
+      ok: true,
+      latest: String(latest.version || "").replace(/^v/, ""),
+      title: String(latest.title || ""),
+      notes: Array.isArray(latest.notes) ? latest.notes.slice(0, 6) : [],
+      date: String(latest.date || ""),
+      page: "https://xcrc.pages.dev",
+    });
   }
 
   return json({ ok: false, error: "没有这个接口" }, 404);

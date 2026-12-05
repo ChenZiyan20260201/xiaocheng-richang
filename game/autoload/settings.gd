@@ -15,7 +15,7 @@ const RESOLUTIONS: Array[Vector2i] = [
 ]
 
 var master_volume := 0.8
-var mouse_sensitivity := 0.30
+var mouse_sensitivity := 0.35
 var fullscreen := false
 var quality := 1  # 0=低 1=中 2=高
 var resolution := Vector2i(1280, 720)
@@ -33,7 +33,7 @@ func load_settings() -> void:
 	if cfg.load(CONFIG_PATH) != OK:
 		return
 	master_volume = clampf(float(cfg.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
-	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse_sensitivity", mouse_sensitivity)), 0.05, 1.5)
+	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse_sensitivity", mouse_sensitivity)), 0.05, 2.0)
 	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
 	quality = clampi(int(cfg.get_value("video", "quality", quality)), 0, 2)
 	var w := int(cfg.get_value("video", "width", resolution.x))
@@ -104,7 +104,7 @@ func set_master_volume(value: float) -> void:
 
 
 func set_mouse_sensitivity(value: float) -> void:
-	mouse_sensitivity = clampf(value, 0.05, 1.5)
+	mouse_sensitivity = clampf(value, 0.05, 2.0)
 	save_settings()
 
 

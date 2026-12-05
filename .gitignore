@@ -13,3 +13,6 @@ game/build/
 .DS_Store
 __pycache__/
 .site-build-cache/
+
+game/android/
+game/tools/tmp_*

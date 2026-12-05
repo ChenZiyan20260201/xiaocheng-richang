@@ -72,22 +72,24 @@ func _run() -> void:
 	_ok(stop0.global_position.distance_to(bus.global_position) < 7.2, "车靠站后与站台间距 %.2f m" % stop0.global_position.distance_to(bus.global_position))
 	_ok(transit.nearest_boardable_bus(player.global_position) != null, "站台旁能识别可上车的公交")
 	scene._board_bus(bus)
-	_ok(player.get_parent() == bus, "上车后玩家进入车厢节点")
+	_ok(scene._riding_bus == bus, "上车后进入乘车状态")
 	var inside_start: Vector3 = player.global_position
-	var local_start: Vector3 = player.position
+	var local_start: Vector3 = bus.cabin_local(player.global_position)
 	_ok(bus.global_position.distance_to(inside_start) < 7.0, "玩家站在车厢内")
 	# 车开起来后玩家跟着走，而且不出车厢
 	bus.dwell_timer = 0.1
 	await create_timer(3.0).timeout
 	_ok(bus.global_position.distance_to(player.global_position) < 7.0, "行驶中玩家仍在车厢内")
 	_ok(bus.global_position.distance_to(inside_start) > 2.0, "玩家随车移动 %.1f m" % bus.global_position.distance_to(inside_start))
-	_ok(player.position.distance_to(local_start) < 0.8, "玩家相对车身位置稳定 %.2f m" % player.position.distance_to(local_start))
+	_ok(bus.cabin_local(player.global_position).distance_to(local_start) < 0.8,
+		"玩家相对车身位置稳定 %.2f m" % bus.cabin_local(player.global_position).distance_to(local_start))
 	# 车内可以走动
-	var before: Vector3 = player.position
+	var before: Vector3 = bus.cabin_local(player.global_position)
 	Input.action_press("move_up")
 	await create_timer(0.7).timeout
 	Input.action_release("move_up")
-	_ok(player.position.distance_to(before) > 0.4, "车内可以走动 %.2f m" % player.position.distance_to(before))
+	_ok(bus.cabin_local(player.global_position).distance_to(before) > 0.4,
+		"车内可以走动 %.2f m" % bus.cabin_local(player.global_position).distance_to(before))
 	# 车内朝向：W 必须朝车头走（不能反）
 	bus.state = "dwell"
 	bus.dwell_timer = 99.0
@@ -96,7 +98,8 @@ func _run() -> void:
 	var fwd: Vector3 = -bus.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized()
-	player.global_position = bus.global_transform * Vector3(0.0, 1.20, -1.6)
+	player.global_position = bus.global_transform * Vector3(0.05, CityBus.FLOOR_Y + 0.10, -1.6)
+	player.rotation.y = bus.rotation.y
 	await create_timer(0.4).timeout
 	var p0: Vector3 = player.global_position
 	Input.action_press("move_up")
@@ -112,7 +115,7 @@ func _run() -> void:
 	bus.speed = 6.0
 	await create_timer(0.3).timeout
 	scene._exit_bus()
-	_ok(player.get_parent() == scene, "行驶中也能下车")
+	_ok(scene._riding_bus == null, "行驶中也能下车")
 	_ok(player.get_node("Camera3D").current, "下车后切回玩家视角")
 
 	# 自动上车：开门且人站在门口，无需按 E
@@ -129,12 +132,12 @@ func _run() -> void:
 	await create_timer(0.25).timeout
 	player.global_position = bus.door_world_position() + bus.global_transform.basis.x * 1.2
 	await create_timer(1.0).timeout
-	_ok(player.get_parent() == bus, "车门打开后自动上车（不用按 E）")
+	_ok(scene._riding_bus == bus, "车门打开后自动上车（不用按 E）")
 
 	# 自动下车：走到车门就走出去
 	player.global_position = bus.door_world_position()
 	await create_timer(0.6).timeout
-	_ok(player.get_parent() == scene, "走到车门自动下车（不用等到站）")
+	_ok(scene._riding_bus == null, "走到车门自动下车（不用等到站）")
 	scene.auto_transit = false
 
 	print("[bus] 失败项 %d" % fails)

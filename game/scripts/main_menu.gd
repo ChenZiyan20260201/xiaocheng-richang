@@ -27,6 +27,12 @@ var _ac_who: Label = null
 var _ac_busy := false
 var _ac_button: Button = null
 
+var _bg: TextureRect = null
+var _theme: Dictionary = {}
+var _update_label: Label = null
+var _ac_update: Label = null
+var _update_notes: Array = []
+
 
 func _ready() -> void:
 	get_tree().paused = false
@@ -38,6 +44,9 @@ func _ready() -> void:
 	subtitle.add_theme_color_override("font_color", UIStyle.ACCENT)
 	UIStyle.style_body(footer, 15)
 	$UI/UIRoot/Version.text = "v%s · Godot 4.5.2" % ProjectSettings.get_setting("application/config/version", "")
+
+	_apply_theme()
+	_build_update_label()
 
 	for button in [start_button, settings_button, quit_button]:
 		UIStyle.style_button(button, 22)
@@ -54,11 +63,169 @@ func _ready() -> void:
 	settings_panel.visible = false
 	start_button.text = "继续游戏" if Profile.has_last else "开始游戏"
 	start_button.grab_focus()
+	if Account.is_logged_in():
+		_auto_sync()
 
 
 func _on_start() -> void:
 	Net.leave()
 	get_tree().change_scene_to_file("res://scenes/game/game.tscn")
+
+
+# ---------------- 版本主题：主界面大图 ----------------
+
+## 读 assets/menu/themes.json：版本对上哪条就用哪条的图、强调色、压暗程度
+func _apply_theme() -> void:
+	_theme = _pick_theme()
+	if _theme.is_empty():
+		return
+	var image_path := String(_theme.get("image", ""))
+	var tex := _load_theme_texture(image_path)
+	if tex != null:
+		_bg = TextureRect.new()
+		_bg.name = "ThemeBackground"
+		_bg.texture = tex
+		_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$UI/UIRoot.add_child(_bg)
+		$UI/UIRoot.move_child(_bg, 0)
+		# 有图就不必再实时渲染 3D 城区
+		var city := get_node_or_null("City")
+		if city != null:
+			city.visible = false
+	var shade_rect := $UI/UIRoot/Shade as ColorRect
+	if shade_rect != null:
+		shade_rect.color = Color(0.02, 0.03, 0.05, float(_theme.get("shade", 0.42)))
+	var accent := Color(String(_theme.get("accent", "#3fe0c8")))
+	subtitle.add_theme_color_override("font_color", accent)
+	var name_tag := Label.new()
+	name_tag.name = "ThemeName"
+	name_tag.text = "主题 · %s" % String(_theme.get("name", ""))
+	UIStyle.style_body(name_tag, 14)
+	name_tag.add_theme_color_override("font_color", Color(accent.r, accent.g, accent.b, 0.72))
+	name_tag.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	name_tag.offset_left = -300.0
+	name_tag.offset_top = -84.0
+	name_tag.offset_right = -30.0
+	name_tag.offset_bottom = -56.0
+	name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	$UI/UIRoot.add_child(name_tag)
+
+
+func _pick_theme() -> Dictionary:
+	var themes: Array = []
+	if FileAccess.file_exists("res://assets/menu/themes.json"):
+		var f := FileAccess.open("res://assets/menu/themes.json", FileAccess.READ)
+		if f != null:
+			var data: Variant = JSON.parse_string(f.get_as_text())
+			if data is Dictionary and data.get("themes") is Array:
+				themes = data["themes"]
+	if themes.is_empty():
+		return {}
+	var cur := String(ProjectSettings.get_setting("application/config/version", ""))
+	for t in themes:
+		if t is Dictionary and String(t.get("version", "")) == cur:
+			return t
+	var best: Dictionary = {}
+	for t in themes:
+		if t is Dictionary and _ver_le(String(t.get("version", "")), cur):
+			best = t
+	if best.is_empty() and themes[0] is Dictionary:
+		best = themes[0]
+	return best
+
+
+## 主题图支持两种放法：普通图片资源，或 .dat 里直接放的 jpg 字节
+## （.dat 不进 Godot 的纹理导入管线，包体小很多，换主题只改这一张图）
+func _load_theme_texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if path.ends_with(".dat"):
+		if not FileAccess.file_exists(path):
+			return null
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			return null
+		var bytes := f.get_buffer(f.get_length())
+		var img := Image.new()
+		if img.load_jpg_from_buffer(bytes) != OK and img.load_png_from_buffer(bytes) != OK:
+			return null
+		return ImageTexture.create_from_image(img)
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+
+func _ver_le(a: String, b: String) -> bool:
+	var pa := a.split(".")
+	var pb := b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var x := int(pa[i]) if i < pa.size() else 0
+		var y := int(pb[i]) if i < pb.size() else 0
+		if x > y:
+			return false
+		if x < y:
+			return true
+	return true
+
+
+# ---------------- 登录后检查更新 ----------------
+
+func _build_update_label() -> void:
+	_update_label = Label.new()
+	_update_label.name = "UpdateLabel"
+	_update_label.text = ""
+	_update_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_update_label.custom_minimum_size = Vector2(600.0, 22.0)
+	UIStyle.style_body(_update_label, 15)
+	_update_label.add_theme_color_override("font_color", Color(1.0, 0.76, 0.42))
+	$UI/UIRoot/Brand.add_child(_update_label)
+
+
+func _auto_sync() -> void:
+	if not Account.is_logged_in():
+		return
+	_update_label.text = "正在检查账号和云端存档…"
+	var ok: bool = await Account.verify()
+	if not ok:
+		_update_label.text = ""
+		_refresh_account_boxes()
+		return
+	await Profile.sync_cloud()
+	_refresh_account_boxes()
+	await _check_update()
+
+
+func _check_update() -> void:
+	if not Account.is_logged_in():
+		_update_label.text = ""
+		return
+	var res: Dictionary = await Account.check_update()
+	if not bool(res.get("ok", false)):
+		_update_label.text = ""
+		if _ac_update != null:
+			_ac_update.text = "检查更新失败：%s" % String(res.get("error", ""))
+		return
+	var mine := String(res.get("mine", ""))
+	if bool(res.get("newer", false)):
+		_update_label.text = "发现新版本 v%s（当前 v%s） · 到 xcrc.pages.dev 下载" % [String(res.get("latest", "")), mine]
+		_update_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.36))
+	else:
+		_update_label.text = "已是最新版本 v%s" % mine
+		_update_label.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+	_update_notes = res.get("notes", []) as Array
+	if _ac_update != null:
+		var lines := PackedStringArray()
+		if bool(res.get("newer", false)):
+			lines.append("新版本 v%s 已发布，当前是 v%s。到 xcrc.pages.dev 下载新版，云存档会跟着账号走。" % [
+				String(res.get("latest", "")), mine])
+			for n in _update_notes.slice(0, 4):
+				lines.append("· %s" % String(n))
+		else:
+			lines.append("已是最新版本 v%s。" % mine)
+		_ac_update.text = "\n".join(lines)
 
 
 func _build_mp_button() -> void:
@@ -94,8 +261,9 @@ func _refresh_account_text() -> void:
 	if _ac_button != null:
 		_ac_button.text = "账号 · %s" % Account.display_name()
 	if _ac_who != null and Account.is_logged_in():
-		_ac_who.text = "已登录：%s\n存档：user://profiles/%s.cfg（只存在本机）" % [
-			Account.user_name, Account.safe_name(Account.user_name)]
+		var cloud_line := Profile.cloud_text if Profile.cloud_text != "" else "登录后会把进度存到云端"
+		_ac_who.text = "已登录：%s\n存档：云端（跟着账号走）+ 本机缓存 %s\n%s" % [
+			Account.user_name, Profile.path.get_file(), cloud_line]
 
 
 func _build_account_panel() -> void:
@@ -130,7 +298,7 @@ func _build_account_panel() -> void:
 	box.add_child(title)
 
 	var tip := Label.new()
-	tip.text = "账号在官网 xcrc.pages.dev 上注册，游戏里用同一组账号密码登录。\n登录后钱和打工记录会按账号分开存在这台电脑上（user://profiles）。"
+	tip.text = "账号在官网 xcrc.pages.dev 上注册，游戏里用同一组账号密码登录。\n登录后钱、打工记录和上次站位都存到云端，每个账号各一份；换电脑登录同一个账号就能接着玩。"
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size = Vector2(560.0, 52.0)
 	UIStyle.style_body(tip, 15)
@@ -238,8 +406,14 @@ func _on_account_login() -> void:
 		return
 	Profile.reload()
 	_ac_pass.text = ""
-	_ac_msg.text = "登录成功，正在读取「%s」的本地存档。" % Account.user_name
+	_ac_msg.text = "登录成功，正在同步「%s」的云端存档…" % Account.user_name
 	_refresh_account_boxes()
+	var synced: Dictionary = await Profile.sync_cloud()
+	_ac_msg.text = Profile.cloud_text if Profile.cloud_text != "" else "登录成功。"
+	_refresh_account_text()
+	await _check_update()
+	if _ac_update != null and _ac_update.text != "":
+		_ac_msg.text += "\n" + _ac_update.text
 
 
 func _on_account_logout() -> void:

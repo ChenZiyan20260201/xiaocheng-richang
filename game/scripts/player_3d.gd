@@ -14,6 +14,7 @@ var touch_sprint := false        # 跑步按钮（切换式）
 var _touch_jump := false
 
 var _pitch := 0.0
+var controls_enabled := true   # 关掉只是不吃输入，物理照跑（开着界面站在电梯里也不会掉下去）
 var _bob_time := 0.0
 var _base_camera_height := 1.62
 
@@ -57,20 +58,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if touch_move.length() > 0.05:
-		input_dir = touch_move
+	var input_dir := Vector2.ZERO
+	if controls_enabled:
+		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if touch_move.length() > 0.05:
+			input_dir = touch_move
 	# 用世界朝向：在车厢里玩家是车的子节点，局部朝向会跟着父节点转
 	var direction := (global_transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 
-	var target_speed := SPRINT_SPEED if (Input.is_action_pressed("sprint") or touch_sprint) else WALK_SPEED
+	var target_speed := SPRINT_SPEED if (controls_enabled and (Input.is_action_pressed("sprint") or touch_sprint)) else WALK_SPEED
 	var target := direction * target_speed
 	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta * target_speed)
 	velocity.z = move_toward(velocity.z, target.z, ACCELERATION * delta * target_speed)
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif Input.is_action_just_pressed("jump") or _touch_jump:
+	elif controls_enabled and (Input.is_action_just_pressed("jump") or _touch_jump):
 		velocity.y = JUMP_VELOCITY
 	_touch_jump = false
 
@@ -106,6 +109,9 @@ func _update_head_bob(delta: float) -> void:
 
 
 func set_control_enabled(enabled: bool) -> void:
-	set_physics_process(enabled)
+	# 只切输入，不关物理：界面开着时人还站在轿厢地板上，跟着轿厢一起升降
+	controls_enabled = enabled
 	if not enabled:
-		velocity = Vector3.ZERO
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_touch_jump = false

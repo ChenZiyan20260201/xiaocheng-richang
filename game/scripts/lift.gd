@@ -34,6 +34,10 @@ var _doors := {}
 var _cab_blocker: CollisionShape3D
 var _pending: Array = []
 var _cab_doors: Array = []
+var _hall_labels: Array = []      # 每层门楣的楼层显示（厅外也能看见轿厢在哪）
+var _cab_floor_label: Label3D = null   # 轿厢里的大号楼层显示
+var _shown_floor := -1
+var _shown_dir := ""
 
 
 func setup(cx_: float, door_z_: float, floors_: int, fh_: float, base_y_: float, tag_: String) -> void:
@@ -56,11 +60,38 @@ func floor_y(f: int) -> float:
 	return base_y + float(clampi(f, 1, floors) - 1) * fh
 
 
+## 轿厢此刻停在（或路过）第几层：按高度算，跑动中楼层会一格一格跳
+func car_floor() -> int:
+	return clampi(int(round((_y - base_y) / fh)) + 1, 1, floors)
+
+
+func _refresh_displays() -> void:
+	var f: int = car_floor()
+	var dir_txt := ""
+	if state == "moving":
+		dir_txt = "上" if _target_floor >= f else "下"
+	if f == _shown_floor and dir_txt == _shown_dir:
+		return
+	_shown_floor = f
+	_shown_dir = dir_txt
+	var hall_text := "%dF" % f
+	for lb in _hall_labels:
+		(lb as Label3D).text = hall_text
+	if _cab_floor_label != null:
+		_cab_floor_label.text = ("%dF %s" % [f, dir_txt]) if dir_txt != "" else ("%dF" % f)
+
+
 # ---------------------------------------------------------------- 建模
 func _build_landings() -> void:
 	for f in range(1, floors + 1):
 		var y: float = floor_y(f)
 		Bld.elevator_frame(self, cx, y, door_z)
+		# 门楣那条黑底显示条上写字：本梯轿厢现在到几层，厅外一眼能看到
+		var lb := Bld.label(self, "%dF" % 1, 0.0042, Vector3(cx, y + 2.70, door_z + 0.44),
+			Vector3.ZERO, Color(0.60, 0.98, 0.92))
+		lb.double_sided = true
+		lb.render_priority = 2
+		_hall_labels.append(lb)
 		var pair: Array = []
 		for side in 2:
 			var body := AnimatableBody3D.new()
@@ -112,6 +143,12 @@ func _build_cab() -> void:
 	_cab_solid(Vector3(CAB_HALF * 2.0, 0.08, depth), Vector3(0, 2.36, zc), "ceiling")
 	Geo.light_strip(cab, Vector3(1.5, 0.05, 0.18), Vector3(0, 2.28, zc))
 	Geo.omni(cab, Vector3(0, 2.10, zc), Color(1.0, 0.96, 0.90), 1.4, 6.0)
+	# 后壁上方的楼层显示屏：运行时实时跳楼层，乘客不用猜
+	Bld.box(cab, Vector3(1.06, 0.36, 0.06), Vector3(0, 2.00, CAB_Z0 + 0.13), "dark")
+	_cab_floor_label = Bld.label(cab, "1F", 0.0078, Vector3(0, 2.00, CAB_Z0 + 0.21),
+		Vector3.ZERO, Color(0.66, 1.0, 0.94))
+	_cab_floor_label.double_sided = true
+	_cab_floor_label.render_priority = 2
 	# 背墙 + 两侧墙（都带碰撞，运行中不会掉出去）
 	_cab_solid(Vector3(CAB_HALF * 2.0, 2.4, 0.10), Vector3(0, 1.18, CAB_Z0 + 0.05), "steel")
 	for sx in [-1.0, 1.0]:
@@ -186,9 +223,9 @@ func is_moving() -> bool:
 
 func status_text() -> String:
 	if state == "moving":
-		var dir_txt: String = "上" if _y < floor_y(_target_floor) else "下"
-		return "电梯 %s · 运行中 · 去 %dF" % [tag, _target_floor]
-	return "电梯 %s · %dF · 门%s" % [tag, at_floor, "已开" if _door > 0.5 else "已关"]
+		var dir_txt: String = "上行" if _target_floor >= car_floor() else "下行"
+		return "电梯 %s · 运行中 · %dF %s → %dF" % [tag, car_floor(), dir_txt, _target_floor]
+	return "电梯 %s · %dF · 门%s" % [tag, car_floor(), "已开" if _door > 0.5 else "已关"]
 
 
 ## 外面呼叫：轿厢不在本层就开过来，到了自动开门
@@ -220,12 +257,14 @@ func _travel(f: int, open_on_arrive: bool) -> void:
 	_vel = 0.0
 	state = "moving"
 	_door_goal = 0.0
+	_refresh_displays()
 
 
 func _open_doors(f: int) -> void:
 	_door_floor = f
 	_door_goal = 1.0
 	state = "open"
+	_refresh_displays()
 
 
 func _next_pending() -> void:
@@ -243,6 +282,7 @@ func _physics_process(delta: float) -> void:
 		_apply_doors()
 		if _cab_blocker != null:
 			_cab_blocker.disabled = _door > 0.55
+		_refresh_displays()
 	# 走车
 	if state != "moving":
 		return
@@ -264,6 +304,7 @@ func _physics_process(delta: float) -> void:
 	_vel = minf(SPEED, _vel + ACCEL * delta)
 	_y += dir * minf(_vel * delta, absf(dy))
 	cab.position.y = _y
+	_refresh_displays()
 
 
 func _arrive() -> void:
@@ -271,6 +312,7 @@ func _arrive() -> void:
 	cab.position.y = _y
 	at_floor = _target_floor
 	state = "idle"
+	_refresh_displays()
 	if _open_on_arrive:
 		_open_doors(at_floor)
 	else:
