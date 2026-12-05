@@ -16,6 +16,10 @@ var _mp_ip: LineEdit = null
 var _mp_port: LineEdit = null
 var _mp_msg: Label = null
 var _rooms_box: VBoxContainer = null
+var _mp_host_btn: Button = null
+var _mp_join_btn: Button = null
+var _mp_ip_label: Label = null
+var _mp_joining := false
 
 var _ac_layer: Control = null
 var _ac_user: LineEdit = null
@@ -489,7 +493,8 @@ func _build_mp_panel() -> void:
 	empty_hint.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
 	_rooms_box.add_child(empty_hint)
 	var my_ip := Label.new()
-	my_ip.text = "本机地址 %s\n端口默认 %d" % [Net.local_ip(), Net.PORT]
+	_mp_ip_label = my_ip
+	my_ip.text = Net.address_hint()
 	my_ip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	my_ip.custom_minimum_size = Vector2(320.0, 46.0)
 	UIStyle.style_body(my_ip, 13)
@@ -511,6 +516,7 @@ func _build_mp_panel() -> void:
 	row.add_theme_constant_override("separation", 10)
 	right.add_child(row)
 	var host_btn := Button.new()
+	_mp_host_btn = host_btn
 	host_btn.text = "建立房间"
 	UIStyle.style_button(host_btn, 18)
 	host_btn.custom_minimum_size = Vector2(0.0, 48.0)
@@ -518,6 +524,7 @@ func _build_mp_panel() -> void:
 	host_btn.pressed.connect(_on_host)
 	row.add_child(host_btn)
 	var join_btn := Button.new()
+	_mp_join_btn = join_btn
 	join_btn.text = "加入房间"
 	UIStyle.style_button(join_btn, 18)
 	join_btn.custom_minimum_size = Vector2(0.0, 48.0)
@@ -560,9 +567,16 @@ func _mk_edit(box: VBoxContainer, caption: String, placeholder: String) -> LineE
 
 func _open_multiplayer() -> void:
 	_mp_msg.text = ""
+	_mp_joining = false
+	_set_mp_busy(false)
 	_mp_port.text = str(Net.PORT)
+	if _mp_ip_label != null:
+		_mp_ip_label.text = Net.address_hint()
 	_mp_layer.visible = true
-	Net.room_list_changed.connect(_refresh_rooms)
+	if not Net.room_list_changed.is_connected(_refresh_rooms):
+		Net.room_list_changed.connect(_refresh_rooms)
+	if not Net.connect_result.is_connected(_on_connect_result):
+		Net.connect_result.connect(_on_connect_result)
 	var err := Net.start_discovery()
 	if err != "":
 		_mp_msg.text = err
@@ -573,10 +587,11 @@ func _refresh_rooms(rooms: Array) -> void:
 	if _rooms_box == null:
 		return
 	for child in _rooms_box.get_children():
+		_rooms_box.remove_child(child)
 		child.queue_free()
 	if rooms.is_empty():
 		var empty_hint := Label.new()
-		empty_hint.text = "正在搜索同一局域网里开着的房间…（没有就手填 IP）"
+		empty_hint.text = "正在搜索同一局域网里开着的房间…\n搜不到就手填右边房主的 IP，或自己先建立房间。"
 		UIStyle.style_body(empty_hint, 14)
 		empty_hint.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
 		_rooms_box.add_child(empty_hint)
@@ -600,7 +615,31 @@ func _refresh_rooms(rooms: Array) -> void:
 
 func _close_multiplayer() -> void:
 	_mp_layer.visible = false
+	if _mp_joining:
+		Net.leave()
+		_mp_joining = false
+		_set_mp_busy(false)
 	Net.stop_discovery()
+
+
+func _set_mp_busy(busy: bool) -> void:
+	if _mp_host_btn != null:
+		_mp_host_btn.disabled = busy
+	if _mp_join_btn != null:
+		_mp_join_btn.disabled = busy
+
+
+## 只有握手成功才进游戏；失败就把原因留在面板上，不再进空房间
+func _on_connect_result(ok: bool, message: String) -> void:
+	if not _mp_joining:
+		return
+	_mp_joining = false
+	_set_mp_busy(false)
+	if ok:
+		_mp_msg.text = "已连上房主，进入小城…"
+		get_tree().change_scene_to_file("res://scenes/game/game.tscn")
+	else:
+		_mp_msg.text = message
 
 
 func _name_or_default() -> String:
@@ -634,18 +673,23 @@ func _on_host() -> void:
 
 
 func _on_join() -> void:
+	if _mp_joining:
+		return
 	var ip := _mp_ip.text.strip_edges()
 	if ip == "":
 		_mp_msg.text = "先填房主的 IP（局域网一般是 192.168.x.x）"
 		return
+	var port := _port_value()
 	var n := _name_or_default()
 	Net.my_name = n
 	Net.my_color = _color_for(n)
-	var err := Net.join(ip, _port_value(), n)
+	var err := Net.join(ip, port, n)
 	if err != "":
 		_mp_msg.text = err
 		return
-	get_tree().change_scene_to_file("res://scenes/game/game.tscn")
+	_mp_joining = true
+	_set_mp_busy(true)
+	_mp_msg.text = "正在连接 %s:%d …（最多 6 秒，连不上会告诉你原因）" % [ip, port]
 
 
 func _on_settings() -> void:

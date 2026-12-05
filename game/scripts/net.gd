@@ -1,6 +1,7 @@
 extends Node
 ## 联机核心：ENet 主机/客户端、玩家表、世界快照（地铁/公交位置）
 ## 设计取舍：位置由各客户端自己算，主机只做转发；车辆状态由主机定时广播，客户端跟随后修正。
+## 局域网发现：房主每秒广播一次；找房的一方除了听广播，还会对同网段逐个单播探测（很多路由器会丢广播）。
 
 signal players_changed
 signal notice(text: String)
@@ -8,12 +9,15 @@ signal state_received(id: int, pos: Vector3, yaw: float, moving: bool)
 signal world_received(data: Dictionary)
 signal chat_received(id: int, text: String)
 signal room_list_changed(rooms: Array)
+## 连接结果：ok=true 才算真连上，ok=false 带原因（超时 / 端口不通 / 网页版不支持）
+signal connect_result(ok: bool, message: String)
 
 const PORT := 34567
 const DISCOVERY_PORT := 34568   # 局域网找房间用的广播端口（UDP）
 const MAX_PLAYERS := 8
+const CONNECT_TIMEOUT := 6.0
 
-var mode := "off"                # off / host / client
+var mode := "off"                # off / host / connecting / client
 var my_name := "玩家"
 var my_color := Color(0.36, 0.68, 0.95)
 var players := {}                # id -> {"name": String, "color": Color}
@@ -23,9 +27,13 @@ var connecting_ip := ""
 # --- 局域网发现
 var _beacon: PacketPeerUDP = null
 var _beacon_timer := 0.0
-var _listen: PacketPeerUDP = null
+var _listen: PacketPeerUDP = null          # 常驻 34568：收广播 / 收探测
+var _probe_sock: PacketPeerUDP = null      # 临时端口：收「探测应答」的单播
 var _rooms := {}                # "ip:port" -> {"ip","name","players","port","seen"}
 var _room_dirty := false
+var _discovery_active := false
+var _probe_timer := 0.0
+var _connect_left := 0.0
 
 
 func _ready() -> void:
@@ -37,7 +45,7 @@ func _ready() -> void:
 
 
 func is_online() -> bool:
-	return mode != "off"
+	return mode == "host" or mode == "client"
 
 
 func _process(delta: float) -> void:
@@ -46,80 +54,223 @@ func _process(delta: float) -> void:
 		if _beacon_timer <= 0.0:
 			_beacon_timer = 1.0
 			_send_beacon()
+	elif mode == "connecting":
+		_connect_left -= delta
+		if _connect_left <= 0.0:
+			_fail_connect("连不上 %s（%d 秒没回应：房主没开房、IP/端口不对，或两台不在同一个 Wi-Fi）" % [connecting_ip, int(CONNECT_TIMEOUT)])
 	poll_discovery(delta)
+	if _discovery_active:
+		_probe_timer -= delta
+		if _probe_timer <= 0.0:
+			_probe_timer = 3.0
+			_probe_lan()
+
+
+# ---------------------------------------------------------------- 本机地址
+## 列出能用来说「来连我」的局域网 IPv4，优先 192.168 / 10 / 172.16-31，排除回环、链路本地
+func local_ips() -> Array:
+	var out: Array = []
+	var others: Array = []
+	for info in IP.get_local_interfaces():
+		var ifname := String(info.get("name", "")).to_lower()
+		if ifname == "lo" or ifname.begins_with("rmnet") or ifname.begins_with("dummy"):
+			continue
+		for raw_addr in info.get("addresses", []):
+			var addr := String(raw_addr)
+			if addr.count(".") != 3 or addr.begins_with("127.") or addr.begins_with("169.254.") or addr == "0.0.0.0":
+				continue
+			if _is_private(addr):
+				if not out.has(addr):
+					out.append(addr)
+			elif not others.has(addr):
+				others.append(addr)
+	if out.is_empty():
+		# 接口名拿不到时退回全量列表，规则同上
+		for raw_addr in IP.get_local_addresses():
+			var addr := String(raw_addr)
+			if addr.count(".") != 3 or addr.begins_with("127.") or addr.begins_with("169.254.") or addr == "0.0.0.0":
+				continue
+			if _is_private(addr) and not out.has(addr):
+				out.append(addr)
+	out.append_array(others)
+	return out
+
+
+func _is_private(addr: String) -> bool:
+	if addr.begins_with("192.168.") or addr.begins_with("10."):
+		return true
+	if addr.begins_with("172."):
+		var second := int(addr.split(".")[1])
+		return second >= 16 and second <= 31
+	return false
+
+
+func local_ip() -> String:
+	var ips := local_ips()
+	return String(ips[0]) if not ips.is_empty() else "127.0.0.1"
+
+
+## 给玩家看的一行地址；一个都没有时说明原因
+func address_hint() -> String:
+	var ips := local_ips()
+	if ips.is_empty():
+		if OS.has_feature("web"):
+			return "网页版没有局域网权限，联机请用 Windows / Android 客户端"
+		return "没拿到局域网地址：手机请先连 Wi-Fi（不是流量），并确认装的是 2.4.2 之后的客户端"
+	return "本机地址 %s（端口 %d）" % [", ".join(ips), PORT]
 
 
 # ---------------------------------------------------------------- 局域网发现
-func _send_beacon() -> void:
+func _ensure_beacon() -> PacketPeerUDP:
 	if _beacon == null:
 		_beacon = PacketPeerUDP.new()
 		_beacon.set_broadcast_enabled(true)
-	var payload := JSON.stringify({
+	return _beacon
+
+
+func _beacon_payload() -> PackedByteArray:
+	return JSON.stringify({
 		"app": "xcrc",
+		"kind": "beacon",
 		"name": my_name,
 		"players": players.size(),
 		"port": PORT,
-	})
-	var bytes := payload.to_utf8_buffer()
-	# 广播给局域网，再补一份回环，方便同一台机器开两个窗口自测
-	_beacon.set_dest_address("255.255.255.255", DISCOVERY_PORT)
-	_beacon.put_packet(bytes)
-	_beacon.set_dest_address("127.0.0.1", DISCOVERY_PORT)
-	_beacon.put_packet(bytes)
+	}).to_utf8_buffer()
+
+
+func _send_beacon() -> void:
+	var sock := _ensure_beacon()
+	var bytes := _beacon_payload()
+	# 全网广播 + 每个网段的定向广播 + 回环（同机双开自测）
+	for target in _broadcast_targets():
+		sock.set_dest_address(String(target), DISCOVERY_PORT)
+		sock.put_packet(bytes)
+
+
+func _broadcast_targets() -> Array:
+	var out: Array = ["255.255.255.255", "127.0.0.1"]
+	for ip in local_ips():
+		var parts := String(ip).split(".")
+		if parts.size() == 4:
+			var bcast := "%s.%s.%s.255" % [parts[0], parts[1], parts[2]]
+			if not out.has(bcast):
+				out.append(bcast)
+	return out
+
+
+## 房主收到「找房探测」后单播回一份，比广播可靠
+func _reply_beacon(to_ip: String, to_port: int) -> void:
+	var sock := _ensure_beacon()
+	sock.set_dest_address(to_ip, to_port)
+	sock.put_packet(_beacon_payload())
+
+
+## 对每个同网段 1..254 逐个单播探测，绕开路由器丢广播
+func _probe_lan() -> void:
+	if _probe_sock == null:
+		_probe_sock = PacketPeerUDP.new()
+		_probe_sock.set_broadcast_enabled(true)
+		var err := _probe_sock.bind(0)
+		if err != OK:
+			_probe_sock = null
+			return
+	var back_port := _probe_sock.get_local_port()
+	var probe := JSON.stringify({"app": "xcrc", "kind": "probe", "back": back_port}).to_utf8_buffer()
+	for ip in local_ips():
+		var parts := String(ip).split(".")
+		if parts.size() != 4:
+			continue
+		var prefix := "%s.%s.%s." % [parts[0], parts[1], parts[2]]
+		for h in range(1, 255):
+			var target := prefix + str(h)
+			if target == String(ip):
+				continue
+			_probe_sock.set_dest_address(target, DISCOVERY_PORT)
+			_probe_sock.put_packet(probe)
+
+
+func _open_listener() -> String:
+	if _listen != null:
+		return ""
+	var sock := PacketPeerUDP.new()
+	sock.set_broadcast_enabled(true)
+	var err := sock.bind(DISCOVERY_PORT, "*")
+	if err != OK:
+		return "局域网搜索端口 %d 打不开（可能被别的程序占用，或多个实例同时开着）" % DISCOVERY_PORT
+	_listen = sock
+	return ""
 
 
 func start_discovery() -> String:
 	"""打开局域网房间列表（主菜单「多人模式」面板里调用）"""
 	_rooms.clear()
 	_room_dirty = true
-	if _listen != null:
-		return ""
-	_listen = PacketPeerUDP.new()
-	var err := _listen.bind(DISCOVERY_PORT)
-	if err != OK:
-		_listen = null
-		return "局域网搜索端口 %d 打不开（可能被别的程序占用）" % DISCOVERY_PORT
+	_discovery_active = true
+	_probe_timer = 0.0
+	var err := _open_listener()
+	if err != "":
+		return err
 	return ""
 
 
 func stop_discovery() -> void:
-	if _listen != null:
+	_discovery_active = false
+	_rooms.clear()
+	_room_dirty = true
+	if mode != "host" and _listen != null:
 		_listen.close()
 		_listen = null
-	_rooms.clear()
+	if _probe_sock != null:
+		_probe_sock.close()
+		_probe_sock = null
 
 
 func poll_discovery(delta: float) -> void:
-	if _listen == null:
-		return
-	while _listen.get_available_packet_count() > 0:
-		var raw := _listen.get_packet()
-		var ip := _listen.get_packet_ip()
-		var info = JSON.parse_string(raw.get_string_from_utf8())
-		if typeof(info) != TYPE_DICTIONARY or String(info.get("app", "")) != "xcrc":
-			continue
-		var port: int = int(info.get("port", PORT))
-		var rname := String(info.get("name", "房主"))
-		# 同一个房间可能同时从回环和真实地址收到广播，按「房名+端口」合并，优先真实地址
-		var key := "%s#%d" % [rname, port]
-		if _rooms.has(key) and ip.begins_with("127."):
-			continue
-		_rooms[key] = {
-			"ip": ip,
-			"port": port,
-			"name": rname,
-			"players": int(info.get("players", 1)),
-			"seen": Time.get_ticks_msec(),
-		}
-		_room_dirty = true
+	if _listen != null:
+		_drain(_listen)
+	if _probe_sock != null:
+		_drain(_probe_sock)
 	var now := Time.get_ticks_msec()
 	for key in _rooms.keys():
-		if now - int(_rooms[key]["seen"]) > 4000:
+		if now - int(_rooms[key]["seen"]) > 4500:
 			_rooms.erase(key)
 			_room_dirty = true
 	if _room_dirty:
 		_room_dirty = false
 		room_list_changed.emit(room_list())
+
+
+func _drain(sock: PacketPeerUDP) -> void:
+	while sock.get_available_packet_count() > 0:
+		var raw := sock.get_packet()
+		var ip := sock.get_packet_ip()
+		var info = JSON.parse_string(raw.get_string_from_utf8())
+		if typeof(info) != TYPE_DICTIONARY or String(info.get("app", "")) != "xcrc":
+			continue
+		var kind := String(info.get("kind", "beacon"))
+		if kind == "probe":
+			if mode == "host":
+				_reply_beacon(ip, int(info.get("back", DISCOVERY_PORT)))
+			continue
+		if ip == "" or ip == "0.0.0.0":
+			continue
+		var port := int(info.get("port", PORT))
+		_add_room(ip, port, info)
+		_room_dirty = true
+
+
+func _add_room(ip: String, port: int, info: Dictionary) -> void:
+	var key := "%s:%d" % [ip, port]
+	_rooms[key] = {
+		"ip": ip,
+		"port": port,
+		"name": String(info.get("name", "房主")).substr(0, 12),
+		"players": int(info.get("players", 1)),
+		"seen": Time.get_ticks_msec(),
+	}
+	# 同一台机器既从回环又从真实地址收到，真实地址留下，回环丢掉
+	if not ip.begins_with("127."):
+		_rooms.erase("127.0.0.1:%d" % port)
 
 
 func room_list() -> Array:
@@ -136,18 +287,6 @@ func my_id() -> int:
 	return multiplayer.get_unique_id()
 
 
-func local_ip() -> String:
-	var best := ""
-	for addr in IP.get_local_addresses():
-		if addr.begins_with("127.") or ":" in addr:
-			continue
-		if addr.begins_with("192.168.") or addr.begins_with("10.") or addr.begins_with("172."):
-			return addr
-		if best == "":
-			best = addr
-	return best if best != "" else "127.0.0.1"
-
-
 # ---------------------------------------------------------------- 建立 / 加入 / 退出
 func host(port: int = PORT, player_name: String = "") -> String:
 	leave()
@@ -161,26 +300,48 @@ func host(port: int = PORT, player_name: String = "") -> String:
 	multiplayer.multiplayer_peer = peer
 	mode = "host"
 	players = {1: {"name": my_name, "color": my_color}}
+	# 房主进了游戏也要继续应答找房探测，不然别人搜不到
+	if _open_listener() == "":
+		_send_beacon()
+	notice.emit("房间已建立 · %s:%d" % [local_ip(), port])
 	players_changed.emit()
-	notice.emit("房间已建立 · 端口 %d" % port)
 	return ""
 
 
 func join(ip: String, port: int = PORT, player_name: String = "") -> String:
 	leave()
+	if OS.has_feature("web"):
+		last_error = "网页版没有局域网联机能力，请用 Windows / Android 客户端"
+		return last_error
 	if player_name != "":
 		my_name = player_name
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, port)
 	if err != OK:
-		last_error = "连接失败（错误码 %d）" % err
+		last_error = "连接失败（错误码 %d）：IP/端口格式不对" % err
 		return last_error
 	multiplayer.multiplayer_peer = peer
-	mode = "client"
+	# 先挂「连接中」，等真握手成功才进游戏，避免进到空房间
+	mode = "connecting"
 	connecting_ip = ip
+	_connect_left = CONNECT_TIMEOUT
 	players = {}
 	notice.emit("正在连接 %s:%d …" % [ip, port])
 	return ""
+
+
+func _fail_connect(text: String) -> void:
+	last_error = text
+	connecting_ip = ""
+	_connect_left = 0.0
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+	mode = "off"
+	players.clear()
+	players_changed.emit()
+	connect_result.emit(false, text)
+	notice.emit(text)
 
 
 func leave() -> void:
@@ -190,14 +351,18 @@ func leave() -> void:
 	mode = "off"
 	players.clear()
 	connecting_ip = ""
+	_connect_left = 0.0
 	players_changed.emit()
 
 
 # ---------------------------------------------------------------- 连接事件
 func _on_connected() -> void:
+	mode = "client"
+	_connect_left = 0.0
 	players[multiplayer.get_unique_id()] = {"name": my_name, "color": my_color}
 	_register.rpc_id(1, my_name, my_color)
 	notice.emit("已连上房主")
+	connect_result.emit(true, "")
 
 
 func _on_peer_connected(id: int) -> void:
@@ -219,13 +384,13 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connection_failed() -> void:
-	last_error = "连不上 %s（房主没开房 / IP 不对 / 防火墙拦了）" % connecting_ip
-	mode = "off"
-	multiplayer.multiplayer_peer = null
-	notice.emit(last_error)
+	_fail_connect("连不上 %s：端口不通 / 房主没开房（%d 秒内没握手）" % [connecting_ip, int(CONNECT_TIMEOUT)])
 
 
 func _on_server_disconnected() -> void:
+	if mode == "connecting":
+		_fail_connect("连不上 %s：对方没有开房" % connecting_ip)
+		return
 	notice.emit("与房主的连接已断开")
 	mode = "off"
 	multiplayer.multiplayer_peer = null
