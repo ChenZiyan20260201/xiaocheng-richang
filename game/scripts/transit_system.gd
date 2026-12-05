@@ -10,6 +10,8 @@ var buses: Array[CityBus] = []
 var spawn_position := Vector3.ZERO
 var spawn_yaw := 0.0
 
+var _live_timer := 0.0
+
 
 func build(pitch: float, grid_size: int = 7) -> void:
 	for child in get_children():
@@ -54,6 +56,43 @@ func build(pitch: float, grid_size: int = 7) -> void:
 	spawn_position = platform + facing * 1.2 - along * 2.2
 	spawn_position.y = 0.12
 	spawn_yaw = atan2(-along.x, -along.z) - 0.42
+
+
+func _process(delta: float) -> void:
+	if route == null or stops.is_empty():
+		return
+	_live_timer -= delta
+	if _live_timer > 0.0:
+		return
+	_live_timer = 0.25
+	_refresh_live_boards()
+
+
+func _refresh_live_boards() -> void:
+	var total := maxf(route.total_length, 0.001)
+	for i in stops.size():
+		var stop := stops[i]
+		if stop == null:
+			continue
+		var stop_arc: float = route.stops[i]["arc"]
+		var best_gap := INF
+		var second_gap := INF
+		var here := false
+		for bus in buses:
+			var gap := fposmod(stop_arc - bus.arc_position, total)
+			if bus.state == "dwell" and minf(gap, total - gap) < 5.0:
+				here = true
+			if gap < best_gap:
+				second_gap = best_gap
+				best_gap = gap
+			elif gap < second_gap:
+				second_gap = gap
+		if here:
+			stop.set_live_info("车辆已进站 · 车门开启", true)
+		elif best_gap < INF:
+			var secs := int(round(best_gap / CityBus.CRUISE_SPEED))
+			var nxt := int(round(second_gap / CityBus.CRUISE_SPEED))
+			stop.set_live_info("下一班 %d 秒 · %d 米 ｜ 后续 %d 秒" % [secs, int(round(best_gap)), nxt])
 
 
 func nearest_boardable_bus(from: Vector3, max_distance: float = 6.5) -> CityBus:

@@ -1,0 +1,15 @@
+{
+  "state": "idle",
+  "version": "v2.3.0",
+  "plan": "",
+  "eta": null,
+  "started_at": null,
+  "adjust": "",
+  "updated_at": "2026-12-05T06:37:00+00:00",
+  "last": {
+    "version": "v2.3.0",
+    "started_at": "2026-12-05T06:18:03+00:00",
+    "eta": "2026-12-05T06:50:03+00:00",
+    "finished_at": "2026-12-05T06:37:00+00:00"
+  }
+}

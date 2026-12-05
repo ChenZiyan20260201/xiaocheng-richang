@@ -5,13 +5,21 @@ extends Node3D
 @export var grid_size := 6
 @export var block_size := 40.0
 @export var road_width := 16.0
+## 城市放大后按距离裁剪远景楼栋，保证帧率
+@export var cull_radius := 290.0
 
 # 禁建区（站台/站牌等），元素为 {"center": Vector3, "half": Vector2}
 var keep_clear: Array = []
+var ground_holes: Array = []
 
 
 func set_keep_clear(list: Array) -> void:
 	keep_clear = list
+
+
+## 地面开挖：每项 {center: Vector2(x, z), half: Vector2(hx, hz)}，用于地铁出入口等
+func set_ground_holes(list: Array) -> void:
+	ground_holes = list
 
 
 func _blocked(base: Vector3, w: float, d: float) -> bool:
@@ -47,6 +55,10 @@ var _ground_material: StandardMaterial3D
 var _pad_material: StandardMaterial3D
 var _mark_material: StandardMaterial3D
 
+
+var _cull_bodies: Array[Node3D] = []
+var _cull_focus: Node3D = null
+var _cull_timer: float = 0.0
 
 func _ready() -> void:
 	generate()
@@ -102,25 +114,78 @@ func _make_materials() -> void:
 	_mark_material.roughness = 0.7
 
 
+func set_cull_focus(node: Node3D) -> void:
+	_cull_focus = node
+	_cull_timer = 0.0
+
+func _process(delta: float) -> void:
+	if _cull_focus == null or _cull_bodies.is_empty():
+		return
+	_cull_timer -= delta
+	if _cull_timer > 0.0:
+		return
+	_cull_timer = 0.15
+	var p: Vector3 = _cull_focus.global_position
+	var r2: float = cull_radius * cull_radius
+	for b in _cull_bodies:
+		if not is_instance_valid(b):
+			continue
+		var bp: Vector3 = b.global_position
+		var dx: float = bp.x - p.x
+		var dz: float = bp.z - p.z
+		b.visible = (dx * dx + dz * dz) <= r2
+
 func _block_center(index: int) -> float:
 	return (index - (grid_size - 1) * 0.5) * _pitch
 
 
 func _build_ground() -> void:
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(_extent + 600.0, _extent + 600.0)
-	ground.mesh = plane
-	ground.material_override = _ground_material
-	ground.name = "Ground"
-	add_child(ground)
-
 	var body := StaticBody3D.new()
 	body.name = "GroundBody"
-	var shape := CollisionShape3D.new()
-	shape.shape = WorldBoundaryShape3D.new()
-	body.add_child(shape)
 	add_child(body)
+
+	var half: float = (_extent + 600.0) * 0.5
+	var rects: Array = [Rect2(-half, -half, half * 2.0, half * 2.0)]
+	for h in ground_holes:
+		var c: Vector2 = h["center"]
+		var hh: Vector2 = h["half"]
+		var hole := Rect2(c - hh, hh * 2.0)
+		var next: Array = []
+		for r in rects:
+			var rr: Rect2 = r
+			var inter: Rect2 = rr.intersection(hole)
+			if inter.size.x <= 0.01 or inter.size.y <= 0.01:
+				next.append(rr)
+				continue
+			# 上 / 下 / 左 / 右 四块
+			if inter.position.y > rr.position.y + 0.01:
+				next.append(Rect2(rr.position.x, rr.position.y, rr.size.x, inter.position.y - rr.position.y))
+			var low: float = inter.position.y + inter.size.y
+			if rr.position.y + rr.size.y > low + 0.01:
+				next.append(Rect2(rr.position.x, low, rr.size.x, rr.position.y + rr.size.y - low))
+			if inter.position.x > rr.position.x + 0.01:
+				next.append(Rect2(rr.position.x, inter.position.y, inter.position.x - rr.position.x, inter.size.y))
+			var right: float = inter.position.x + inter.size.x
+			if rr.position.x + rr.size.x > right + 0.01:
+				next.append(Rect2(right, inter.position.y, rr.position.x + rr.size.x - right, inter.size.y))
+		rects = next
+
+	for r in rects:
+		var rr: Rect2 = r
+		var ground := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = rr.size
+		ground.mesh = plane
+		ground.material_override = _ground_material
+		ground.name = "Ground"
+		ground.position = Vector3(rr.position.x + rr.size.x * 0.5, 0.0, rr.position.y + rr.size.y * 0.5)
+		add_child(ground)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(rr.size.x, 0.4, rr.size.y)
+		shape.shape = box
+		shape.position = Vector3(rr.position.x + rr.size.x * 0.5, -0.2, rr.position.y + rr.size.y * 0.5)
+		body.add_child(shape)
 
 
 func _build_blocks() -> void:
@@ -155,13 +220,39 @@ func _build_blocks() -> void:
 
 
 func _add_pad(center: Vector3) -> void:
-	var pad := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(block_size, 0.12, block_size)
-	pad.mesh = mesh
-	pad.material_override = _pad_material
-	pad.position = center + Vector3(0.0, 0.06, 0.0)
-	add_child(pad)
+	var half: float = block_size * 0.5
+	var rects: Array = [Rect2(center.x - half, center.z - half, block_size, block_size)]
+	for h in ground_holes:
+		var hc: Vector2 = h["center"]
+		var hh: Vector2 = h["half"]
+		var hole := Rect2(hc - hh, hh * 2.0)
+		var next: Array = []
+		for r in rects:
+			var rr: Rect2 = r
+			var inter: Rect2 = rr.intersection(hole)
+			if inter.size.x <= 0.01 or inter.size.y <= 0.01:
+				next.append(rr)
+				continue
+			if inter.position.y > rr.position.y + 0.01:
+				next.append(Rect2(rr.position.x, rr.position.y, rr.size.x, inter.position.y - rr.position.y))
+			var low: float = inter.position.y + inter.size.y
+			if rr.position.y + rr.size.y > low + 0.01:
+				next.append(Rect2(rr.position.x, low, rr.size.x, rr.position.y + rr.size.y - low))
+			if inter.position.x > rr.position.x + 0.01:
+				next.append(Rect2(rr.position.x, inter.position.y, inter.position.x - rr.position.x, inter.size.y))
+			var right: float = inter.position.x + inter.size.x
+			if rr.position.x + rr.size.x > right + 0.01:
+				next.append(Rect2(right, inter.position.y, rr.position.x + rr.size.x - right, inter.size.y))
+		rects = next
+	for r in rects:
+		var rr: Rect2 = r
+		var pad := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(rr.size.x, 0.12, rr.size.y)
+		pad.mesh = mesh
+		pad.material_override = _pad_material
+		pad.position = Vector3(rr.position.x + rr.size.x * 0.5, 0.06, rr.position.y + rr.size.y * 0.5)
+		add_child(pad)
 
 
 func _add_building(base: Vector3, width: float, height: float, depth: float) -> void:
@@ -185,6 +276,7 @@ func _add_building(base: Vector3, width: float, height: float, depth: float) -> 
 	body.add_child(shape)
 
 	add_child(body)
+	_cull_bodies.append(body)
 
 
 func _build_road_marks() -> void:

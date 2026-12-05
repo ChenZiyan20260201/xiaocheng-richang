@@ -9,6 +9,8 @@ var line_text := "3 路 · 环城线"
 var stop_names: Array[String] = []
 var current_index := 0
 
+var _live_label: Label3D
+var _live_panel: MeshInstance3D
 var _body: StaticBody3D
 
 
@@ -163,7 +165,15 @@ func _build() -> void:
 	_label(panel, "当前站  %s  %s" % [stop_name, stop_code], 0.0015, Color(1.0, 0.86, 0.48),
 		Vector3(0.0, 2.17, 0.09))
 
-	var top := 1.94
+	# 实时到站信息（LED 屏，车过没过这站都有数据）
+	_box(panel, Vector3(1.44, 0.24, 0.03), Vector3(0.0, 1.99, 0.075),
+		_material(Color(0.03, 0.05, 0.05), 0.4))
+	_live_panel = _box(panel, Vector3(1.40, 0.20, 0.01), Vector3(0.0, 1.99, 0.092),
+		_material(Color(0.02, 0.03, 0.03), 0.3))
+	_live_label = _label(panel, "实时 · 连接中", 0.0013, Color(1.0, 0.64, 0.24),
+		Vector3(0.0, 1.99, 0.10))
+
+	var top := 1.80
 	var step := 0.235
 	var span := step * maxf(stop_names.size() - 1, 1)
 	_box(panel, Vector3(0.026, span + 0.10, 0.02), Vector3(-0.56, top - span * 0.5, 0.07), teal)
@@ -189,11 +199,19 @@ func _build() -> void:
 		_label(panel, stop_names[i], 0.0014, color, Vector3(-0.44, y, 0.09),
 			HORIZONTAL_ALIGNMENT_LEFT)
 
-	_box(panel, Vector3(1.20, 0.014, 0.02), Vector3(0.0, 1.00, 0.07), steel)
+	_box(panel, Vector3(1.20, 0.014, 0.02), Vector3(0.0, 0.94, 0.07), steel)
 	_label(panel, "首班 06:00    末班 22:30", 0.0013, Color(0.74, 0.80, 0.84),
-		Vector3(0.0, 0.86, 0.09))
-	_label(panel, "票价 1 元 · 支持扫码", 0.0013, Color(0.74, 0.80, 0.84), Vector3(0.0, 0.72, 0.09))
+		Vector3(0.0, 0.82, 0.09))
+	_label(panel, "票价 1 元 · 支持扫码", 0.0013, Color(0.74, 0.80, 0.84), Vector3(0.0, 0.69, 0.09))
 
 	# 雨棚站名（面向马路）
 	_box(self, Vector3(3.6, 0.42, 0.08), Vector3(0.0, 2.62, 1.28), teal)
 	_label(self, stop_name, 0.0020, Color(1, 1, 1), Vector3(0.0, 2.62, 1.34))
+
+
+## 站牌实时信息：下一班到站时间与距离（车过没过站都在刷新）
+func set_live_info(text: String, arriving: bool = false) -> void:
+	if _live_label == null:
+		return
+	_live_label.text = text
+	_live_label.modulate = Color(0.45, 1.0, 0.62) if arriving else Color(1.0, 0.64, 0.24)

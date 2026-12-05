@@ -6,6 +6,8 @@ const CRUISE_SPEED := 8.4
 const ACCEL := 1.8
 const BRAKE := 2.2
 const DWELL_SECONDS := 4.5
+const YAW_RATE := 1.05          # 最大转向角速度（rad/s），避免转弯一顿一顿
+const CORNER_SPEED := 4.4       # 弯道限速
 const WHEEL_RADIUS := 0.52
 
 const BODY_HW := 1.25
@@ -32,6 +34,7 @@ var _body: Node3D
 var _wheels: Array[Node3D] = []
 const DOOR_SILL := 0.98  # 门洞下沿（地板面）
 const DOOR_SPANS := [[-5.27, -4.17], [0.71, 2.00]]
+const DOOR_Z := [-4.72, 1.35]  # 前门 / 后门中心（车身坐标）
 
 var _doors: Array[Node3D] = []
 var _door_angle := 0.0
@@ -39,6 +42,8 @@ var _door_target := 0.0
 var _next_stop_label: Label3D
 var _destination_label: Label3D
 var _wheel_spin := 0.0
+var _yaw_ready := false
+var _target_yaw := 0.0
 
 static var _mat_cache: Dictionary = {}
 
@@ -133,13 +138,23 @@ func _add_collider(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 func set_hull_collision(enabled: bool) -> void:
 	if _hull == null:
 		return
+	# 立即生效：用 set_deferred 会晚一帧，上车那一帧外壳还在，
+	# 角色会被实心车身挤出去（表现为刚上车就被弹到车外/掉出世界）
 	for c in _hull.get_children():
 		if c is CollisionShape3D:
-			c.set_deferred("disabled", not enabled)
+			c.disabled = not enabled
 
 
 func cabin_entry_local() -> Vector3:
-	return Vector3(0.15, FLOOR_Y + 0.15, -3.55)
+	# 前门内侧的登车平台（右侧让开车门、投币箱与座椅），y 是脚底位置
+	return Vector3(0.05, FLOOR_Y + 0.06, -3.02)
+
+
+func body_transform() -> Transform3D:
+	## 车身（含内饰、碰撞）的世界变换，用来把玩家“粘”在车上
+	if _body == null:
+		return global_transform
+	return _body.global_transform
 
 
 func _build_model() -> void:
@@ -291,14 +306,22 @@ func _build_model() -> void:
 	_body.add_child(cab)
 	_add_collider(cab, Vector3(2.28, 0.10, 10.6), Vector3(0.0, FLOOR_Y - 0.05, 0.0))
 	_add_collider(cab, Vector3(0.10, 2.20, 10.6), Vector3(-1.14, 1.92, 0.0))
-	_add_collider(cab, Vector3(0.10, 2.20, 10.6), Vector3(1.14, 1.92, 0.0))
+	# 右侧墙按门洞断开，门洞位置可以直接走到门口
+	for seg in [[-5.30, -5.27], [-4.17, 0.71], [2.00, 5.30]]:
+		var z0: float = seg[0]
+		var z1: float = seg[1]
+		var wall_len: float = z1 - z0
+		if wall_len < 0.02:
+			continue
+		_add_collider(cab, Vector3(0.10, 2.20, wall_len), Vector3(1.14, 1.92, (z0 + z1) * 0.5))
 	_add_collider(cab, Vector3(2.28, 2.20, 0.10), Vector3(0.0, 1.92, -4.55))
 	_add_collider(cab, Vector3(2.28, 2.20, 0.10), Vector3(0.0, 1.92, 5.10))
 	# 座椅的碰撞（按排给薄板，避免把过道堵死）
 	for row in 10:
 		var rz := -3.0 + row * 0.78
 		_add_collider(cab, Vector3(0.56, 0.70, 0.14), Vector3(-0.82, 1.66, rz + 0.27))
-		_add_collider(cab, Vector3(0.56, 0.70, 0.14), Vector3(0.82, 1.66, rz + 0.27))
+		if not _blocks_rear_door(rz):
+			_add_collider(cab, Vector3(0.56, 0.70, 0.14), Vector3(0.82, 1.66, rz + 0.27))
 
 	# 车轮：前 2 单轮，后 4 双轮
 	for axle in [
@@ -365,10 +388,12 @@ func _build_interior(seat_mat: Material, seat_accent: Material, floor_mat: Mater
 	_add_box(interior, Vector3(0.30, 0.012, 10.2), Vector3(0.0, FLOOR_Y + 0.005, 0.0),
 		_material("aisle", Color(0.12, 0.34, 0.32), 0.85))
 
-	# 座椅：左右各 10 排
+	# 座椅：左右各 10 排（后门右侧两排让开，门洞前后不摆椅子）
 	for row in 10:
 		var z := -3.0 + row * 0.78
 		for side: float in [-1.0, 1.0]:
+			if side > 0.0 and _blocks_rear_door(z):
+				continue
 			var x := side * 0.82
 			_add_box(interior, Vector3(0.52, 0.12, 0.48), Vector3(x, 1.36, z), seat_mat)
 			_add_box(interior, Vector3(0.52, 0.60, 0.10), Vector3(x, 1.68, z + 0.27), seat_mat,
@@ -379,8 +404,8 @@ func _build_interior(seat_mat: Material, seat_accent: Material, floor_mat: Mater
 
 	# 扶手：立柱 + 顶部横杆
 	for i in 3:
-		var px: float = 0.62 if i != 1 else -0.62
-		var pz: float = [-2.9, 0.9, 1.1][i]
+		var px: float = 0.62 if i == 0 else -0.62
+		var pz: float = [-2.9, 0.9, 2.75][i]
 		_add_cylinder(interior, 0.032, 1.96, Vector3(px, 1.94, pz), chrome, Vector3.ZERO, 12)
 	for side: float in [-1.0, 1.0]:
 		_add_cylinder(interior, 0.028, 8.6, Vector3(side * 0.58, 2.52, 0.3), chrome,
@@ -388,10 +413,10 @@ func _build_interior(seat_mat: Material, seat_accent: Material, floor_mat: Mater
 		for z: float in [-3.2, -0.2, 2.8]:
 			_add_cylinder(interior, 0.026, 0.38, Vector3(side * 0.58, 2.76, z), chrome, Vector3.ZERO, 8)
 
-	# 驾驶区
-	_add_box(interior, Vector3(2.10, 0.55, 0.85), Vector3(0.0, 1.42, -4.62), trim)
-	_add_box(interior, Vector3(2.10, 0.18, 0.32), Vector3(0.0, 1.74, -4.90), panel_mat)
-	_add_box(interior, Vector3(0.44, 0.26, 0.04), Vector3(0.0, 1.80, -4.72), light_mat)
+	# 驾驶区（中控台只占左侧，右侧让出前门通道）
+	_add_box(interior, Vector3(1.32, 0.55, 0.85), Vector3(-0.46, 1.42, -4.62), trim)
+	_add_box(interior, Vector3(1.32, 0.18, 0.32), Vector3(-0.46, 1.74, -4.90), panel_mat)
+	_add_box(interior, Vector3(0.44, 0.26, 0.04), Vector3(-0.46, 1.80, -4.72), light_mat)
 	var wheel_mesh := TorusMesh.new()
 	wheel_mesh.inner_radius = 0.15
 	wheel_mesh.outer_radius = 0.21
@@ -400,21 +425,21 @@ func _build_interior(seat_mat: Material, seat_accent: Material, floor_mat: Mater
 	var steering := MeshInstance3D.new()
 	steering.mesh = wheel_mesh
 	steering.material_override = trim
-	steering.position = Vector3(-0.58, 1.52, -4.30)
+	steering.position = Vector3(-0.58, 1.62, -4.26)
 	steering.rotation_degrees = Vector3(62.0, 0.0, 0.0)
 	interior.add_child(steering)
 	_add_cylinder(interior, 0.03, 0.34, Vector3(-0.58, 1.42, -4.36), trim, Vector3(62.0, 0.0, 0.0), 10)
 	# 司机座椅
 	_add_box(interior, Vector3(0.56, 0.14, 0.52), Vector3(-0.58, 1.34, -3.86), seat_mat)
 	_add_box(interior, Vector3(0.56, 0.62, 0.12), Vector3(-0.58, 1.68, -3.62), seat_mat, Vector3(-10.0, 0.0, 0.0))
-	# 投币箱 / 刷卡机
-	_add_box(interior, Vector3(0.34, 0.86, 0.30), Vector3(0.86, 1.45, -3.10), panel_mat)
-	_add_box(interior, Vector3(0.22, 0.16, 0.03), Vector3(0.86, 1.78, -3.00), light_mat)
-	# 司机隔断：下部挡板 + 上部玻璃 + 边框
-	_add_box(interior, Vector3(0.06, 0.86, 0.95), Vector3(0.46, 1.40, -3.28), panel_mat)
-	_add_box(interior, Vector3(0.06, 0.86, 0.95), Vector3(0.46, 2.42, -3.28), glass)
-	_add_box(interior, Vector3(0.07, 0.05, 0.98), Vector3(0.46, 1.85, -3.28), trim)
-	_add_box(interior, Vector3(0.07, 0.05, 0.98), Vector3(0.46, 2.86, -3.28), trim)
+	# 投币箱 / 刷卡机（放在司机侧，不挡前门到车厢的通道）
+	_add_box(interior, Vector3(0.34, 0.86, 0.30), Vector3(-0.62, 1.45, -3.98), panel_mat)
+	_add_box(interior, Vector3(0.22, 0.16, 0.03), Vector3(-0.62, 1.78, -3.88), light_mat)
+	# 司机隔断：只隔左侧司机位，右侧留出上车通道
+	_add_box(interior, Vector3(0.70, 0.86, 0.06), Vector3(-0.81, 1.40, -3.42), panel_mat)
+	_add_box(interior, Vector3(0.70, 0.86, 0.06), Vector3(-0.81, 2.42, -3.42), glass)
+	_add_box(interior, Vector3(0.74, 0.05, 0.07), Vector3(-0.81, 1.85, -3.42), trim)
+	_add_box(interior, Vector3(0.74, 0.05, 0.07), Vector3(-0.81, 2.86, -3.42), trim)
 
 	# 车内报站屏
 	var screen_mat := _material("screen", Color(0.04, 0.06, 0.07), 0.3, 0.0,
@@ -548,6 +573,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		var gap := route.stop_gap(arc_position, next_stop)
 		var desired := CRUISE_SPEED
+		if _heading_error() > 0.22:
+			desired = CORNER_SPEED
 		if gap < 26.0:
 			desired = clampf(sqrt(2.0 * BRAKE * maxf(gap - 0.3, 0.0)), 0.7, CRUISE_SPEED)
 		var rate := ACCEL if desired >= speed else BRAKE * 1.8
@@ -562,11 +589,28 @@ func _physics_process(delta: float) -> void:
 	_place(delta)
 
 
+## 后门（右侧，z 0.71~2.00）前后不摆座椅
+static func _blocks_rear_door(z: float) -> bool:
+	return z > 0.36 and z < 1.98
+
+
+func _heading_error() -> float:
+	return absf(wrapf(_target_yaw - rotation.y, -PI, PI))
+
+
 func _place(delta: float) -> void:
 	var pos := route.sample(arc_position)
 	var dir := route.tangent(arc_position)
 	position = pos
-	rotation.y = atan2(-dir.x, -dir.z)
+	if dir.length() > 0.001:
+		_target_yaw = atan2(-dir.x, -dir.z)
+		if not _yaw_ready:
+			rotation.y = _target_yaw
+			_yaw_ready = true
+		elif delta > 0.0:
+			# 限制转向角速度：转弯匀速、不抖
+			var diff := wrapf(_target_yaw - rotation.y, -PI, PI)
+			rotation.y += clampf(diff, -YAW_RATE * delta, YAW_RATE * delta)
 
 	_wheel_spin += speed * delta / WHEEL_RADIUS
 	for wheel in _wheels:
@@ -598,6 +642,37 @@ func door_world_position() -> Vector3:
 	if _body == null:
 		return global_position
 	return _body.global_transform * Vector3(BODY_HW + 0.5, 0.0, -2.6)
+
+
+func cabin_local(world: Vector3) -> Vector3:
+	## 世界坐标 → 车身坐标，用来判断人是不是已经走出车厢
+	if _body == null:
+		return to_local(world)
+	return _body.to_local(world)
+
+
+func door_world_positions() -> Array:
+	## 前门、后门的门槛世界坐标
+	var out := []
+	if _body == null:
+		return out
+	for dz in DOOR_Z:
+		out.append(_body.global_transform * Vector3(BODY_HW, DOOR_SILL + 0.10, dz))
+	return out
+
+
+func nearest_door_world(world: Vector3) -> Vector3:
+	var doors := door_world_positions()
+	if doors.is_empty():
+		return global_position
+	var best: Vector3 = doors[0]
+	var best_d := INF
+	for d in doors:
+		var dist: float = Vector2(d.x - world.x, d.z - world.z).length()
+		if dist < best_d:
+			best_d = dist
+			best = d
+	return best
 
 
 func current_stop_name() -> String:

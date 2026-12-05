@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/player_3d.gd" id="1_player"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
-radius = 0.4
+radius = 0.34
 height = 1.8
 
 [node name="Player3D" type="CharacterBody3D"]

@@ -1,0 +1,52 @@
+{
+  "rounds": [
+    {
+      "version": "v2.1.0",
+      "est_min": 55,
+      "act_min": 8.2,
+      "kind": "小改（聊天+发现）"
+    },
+    {
+      "version": "v2.1.1",
+      "est_min": 24,
+      "act_min": 17.2,
+      "kind": "小改（牌面箭头）"
+    },
+    {
+      "version": "v2.1.2",
+      "est_min": 32,
+      "act_min": 16.3,
+      "kind": "中改（围栏+碰撞）"
+    },
+    {
+      "version": "v2.1.3",
+      "est_min": 18,
+      "act_min": 8.4,
+      "kind": "小改（梯口围栏）"
+    },
+    {
+      "version": "v2.2.0",
+      "est_min": 90,
+      "act_min": 18,
+      "kind": "大改（两栋楼+打工）"
+    },
+    {
+      "version": "v2.2.1",
+      "est_min": 26,
+      "act_min": 17,
+      "kind": "小改（门/楼板/布光）"
+    },
+    {
+      "version": "v2.2.2",
+      "est_min": 26,
+      "act_min": 32,
+      "kind": "小改（连接处/楼板/搬家/工位/工资）"
+    },
+    {
+      "version": "v2.3.0",
+      "est_min": 32,
+      "act_min": 18.9,
+      "kind": "中改（账号+本地分档）"
+    }
+  ]
+}

@@ -24,6 +24,7 @@ var resolution := Vector2i(1280, 720)
 func _ready() -> void:
 	load_settings()
 	apply_audio()
+	apply_mobile_display()
 	apply_display()
 
 
@@ -57,8 +58,22 @@ func apply_audio() -> void:
 	AudioServer.set_bus_mute(bus, master_volume <= 0.001)
 
 
+func apply_mobile_display() -> void:
+	# 手机上按 1280x720 的逻辑分辨率等比缩放 UI，避免高 DPI 屏幕元素过小
+	if not OS.has_feature("mobile"):
+		return
+	var win := get_window()
+	if win == null:
+		return
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	win.content_scale_size = Vector2i(1280, 720)
+
+
 func apply_display() -> void:
 	if DisplayServer.get_name() == "headless":
+		return
+	if OS.has_feature("mobile"):  # 手机上窗口尺寸由系统管理
 		return
 	var win := get_window()
 	if win == null:

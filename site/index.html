@@ -16,11 +16,15 @@
     <span class="brand-text">小城日常<em>CITY LIFE</em></span>
   </a>
   <nav class="nav-links">
+    <a href="#next">进度</a>
     <a href="#shots">截图</a>
+    <a href="#metro">地铁</a>
     <a href="#features">特性</a>
     <a href="#download">下载</a>
     <a href="#changelog">更新</a>
+    <a href="https://github.com/ChenZiyan20260201/xiaocheng-richang" target="_blank" rel="noopener">GitHub</a>
   </nav>
+  <button class="nav-account" id="nav-account" type="button">登录</button>
   <span class="nav-version" id="nav-version">v—</span>
 </header>
 
@@ -38,6 +42,25 @@
       </div>
       <p class="hero-meta" id="hero-meta">Windows 10/11 · 单文件 · 免安装</p>
     </div>
+  </section>
+
+  <section class="section section-next" id="next">
+    <div class="next-card">
+      <div class="next-left">
+        <p class="next-tag">下一版进度<span id="next-ver">v—</span></p>
+        <h2 class="next-title" id="next-title">正在读取进度…</h2>
+        <p class="next-plan" id="next-plan">倒计时在页面加载后自动刷新。</p>
+      </div>
+      <div class="next-right">
+        <div class="next-timer" id="next-timer">--:--:--</div>
+        <p class="next-state" id="next-state">等待数据</p>
+      </div>
+    </div>
+    <p class="next-note" id="next-note">
+      倒计时是开工前按工作量估的，实际收工会因为难度上下浮动几秒（难做就加几秒，顺手就减几秒），
+      以更新记录里真正发布的版本为准；没有接到新需求时，这里显示「当前未产生更新规划」。
+    </p>
+    <p class="next-last" id="next-last"></p>
   </section>
 
   <section class="section" id="shots">
@@ -73,6 +96,35 @@
       <figure class="shot">
         <img src="assets/bus_sign.jpg" alt="站台站牌与线路图" loading="lazy">
         <figcaption>站牌灯箱：线路图与当前站</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="metro">
+    <div class="section-head">
+      <h2>地铁 1 号线</h2>
+      <p>沿线三站「小城广场 / 市图书馆 / 滨河公园」，从街面走进地下，全程可以真的坐。</p>
+    </div>
+    <div class="shots">
+      <figure class="shot shot-wide">
+        <img src="assets/metro_entrance.jpg" alt="街面出入口：玻璃雨棚、门楣站名与站前广场" loading="lazy">
+        <figcaption>街面出入口：玻璃雨棚、双面门楣与站前广场</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/metro_concourse.jpg" alt="站厅：闸机、盲道与出口导向" loading="lazy">
+        <figcaption>站厅：闸机、盲道、出口导向</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/metro_core.jpg" alt="核心筒：楼梯与上下行扶梯" loading="lazy">
+        <figcaption>核心筒：楼梯 + 上/下行扶梯</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/metro_platform.jpg" alt="站台：屏蔽门、黄色安全线与列车" loading="lazy">
+        <figcaption>站台：全高屏蔽门、安全线、到站列车</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/metro_doors.jpg" alt="屏蔽门与停靠的列车" loading="lazy">
+        <figcaption>车停稳后屏蔽门同步打开</figcaption>
       </figure>
     </div>
   </section>
@@ -118,25 +170,33 @@
     <div class="download-card">
       <div class="download-main">
         <h2>下载《小城日常》</h2>
-        <p class="download-sub">Windows 版 · 单文件 exe，资源内嵌，解压即玩，不需要安装运行时。</p>
+        <p class="download-sub">Windows 版为单文件 exe（资源内嵌，解压即玩）；Android 版为横屏 APK，带虚拟摇杆与触屏按键。</p>
         <ul class="specs">
           <li><span>系统</span>Windows 10 / 11 64 位</li>
           <li><span>文件</span><b id="spec-size">—</b></li>
           <li><span>版本</span><b id="spec-version">v—</b></li>
-          <li><span>操作</span>键鼠</li>
+          <li><span>操作</span>键鼠 · 安卓触屏（摇杆 + 按键）</li>
         </ul>
-        <a class="btn btn-primary btn-download" id="download-btn" href="#download" download>
-          <span class="btn-label">下载压缩包</span>
-        </a>
+        <div class="download-actions">
+          <a class="btn btn-primary btn-download" id="download-btn" href="#download" download>
+            <span class="btn-label">下载 Windows 版</span>
+          </a>
+          <a class="btn btn-ghost btn-download btn-android" id="download-android" href="#download" download hidden>
+            <span class="btn-label">下载 Android 版（APK）</span>
+          </a>
+        </div>
         <p class="download-note" id="download-note">直链下载，解压后双击 <code>CityLife.exe</code> 即可。</p>
+        <p class="download-note" id="download-android-note" hidden>
+          安卓版为横屏 APK，虚拟摇杆 + 跳跃 / 跑步 / 乘车按钮；解压后安装即可（需允许安装未知来源应用）。
+        </p>
         <p class="download-prev" id="download-prev" hidden></p>
       </div>
       <div class="download-aside">
         <h3>本版说明</h3>
         <ul class="notes">
-          <li>当前阶段有移动、主菜单、设置与公交环线；更多生活向玩法在后续版本加入。</li>
-          <li>出生点在小城广场站台，公交会自己按环线行驶、到站开门；按 E 上车 / 下车。</li>
-          <li>首次启动会按屏幕创建窗口，可在设置里切到 2560×1600 等分辨率。</li>
+          <li>当前阶段有移动、主菜单、设置、公交环线与地铁 1 号线三站；更多生活向玩法在后续版本加入。</li>
+          <li>出生点在市图书馆站的站前广场，正对地铁出入口；公交会自己按环线行驶、到站开门，走到车门自动上车、自动下车。</li>
+          <li>首次启动会按屏幕创建窗口，可在设置里切到 2560×1600 等分辨率；安卓版固定按 1280×720 逻辑分辨率等比缩放。</li>
           <li>配置保存在 <code>%APPDATA%\Godot\app_userdata\小城日常\settings.cfg</code>。</li>
         </ul>
       </div>
@@ -157,9 +217,43 @@
 
 <footer class="footer">
   <p>《小城日常》· 生活向 3D 城市漫游 Demo · 引擎 Godot 4.5</p>
-  <p class="footer-dim">页面上的截图与文案会随版本更新。</p>
+  <p class="footer-dim">页面上的截图与文案会随版本更新。源码与全部历史版本也在 <a href="https://github.com/ChenZiyan20260201/xiaocheng-richang" target="_blank" rel="noopener">GitHub</a>。</p>
 </footer>
 
+
+<div class="auth-modal" id="auth-modal" hidden>
+  <div class="auth-shade" data-auth-close></div>
+  <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button class="auth-x" type="button" data-auth-close aria-label="关闭">×</button>
+    <h2 class="auth-title" id="auth-title">小城日常 · 账号</h2>
+    <div class="auth-tabs">
+      <button class="auth-tab is-on" type="button" data-tab="login">登录</button>
+      <button class="auth-tab" type="button" data-tab="register">注册</button>
+    </div>
+    <form class="auth-form" id="auth-form" novalidate>
+      <label class="auth-field">
+        <span>账号</span>
+        <input id="auth-name" name="username" autocomplete="username" maxlength="16"
+               placeholder="3–16 位：中文、字母、数字、下划线">
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input id="auth-pass" name="password" type="password" autocomplete="current-password"
+               maxlength="64" placeholder="至少 6 位">
+      </label>
+      <p class="auth-msg" id="auth-msg"></p>
+      <button class="btn btn-primary auth-submit" id="auth-submit" type="submit">登录</button>
+    </form>
+    <div class="auth-done" id="auth-done" hidden>
+      <p class="auth-hello">已登录：<b id="auth-who">—</b></p>
+      <p class="auth-hint">打开游戏，在主菜单点「账号」用同一组账号密码登录；每个账号的存档分开保存在本机。</p>
+      <button class="btn btn-ghost" id="auth-logout" type="button">退出登录</button>
+    </div>
+    <p class="auth-tip">账号只用来登录，游戏里的钱和进度都保存在你自己的电脑上（Windows：用户目录下的 AppData\Roaming\Godot\app_userdata\小城日常）。</p>
+  </div>
+</div>
+
 <script src="app.js"></script>
+<script src="account.js"></script>
 </body>
 </html>

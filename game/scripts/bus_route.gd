@@ -51,8 +51,8 @@ func build(pitch: float, grid_size: int = 7) -> void:
 			var prev_dir := (a - prev).normalized()
 			var prev_right := Vector3(-prev_dir.z, 0.0, prev_dir.x)
 			var prev_end := a + prev_right * LANE
-			for k in range(1, 13):
-				var t := k / 12.0
+			for k in range(1, 25):
+				var t := k / 24.0
 				points.append(prev_end.lerp(a, t).lerp(a.lerp(start, t), t))
 		elif points.is_empty():
 			points.append(start)
@@ -63,6 +63,9 @@ func build(pitch: float, grid_size: int = 7) -> void:
 
 	# 收尾：回到起点，闭合线路
 	points.append(points[0])
+
+	# Chaikin 平滑：抹掉直线与圆弧接缝处的折角，车转弯不再一顿一顿
+	points = _chaikin_closed(points)
 
 	arcs.resize(points.size())
 	arcs[0] = 0.0
@@ -88,6 +91,20 @@ func build(pitch: float, grid_size: int = 7) -> void:
 			"facing": -right,
 			"arc": arc_of_point(lane_point),
 		})
+
+
+func _chaikin_closed(src: PackedVector3Array) -> PackedVector3Array:
+	var n := src.size() - 1  # 末点与首点重合
+	if n < 3:
+		return src
+	var out := PackedVector3Array()
+	for i in n:
+		var a := src[i]
+		var b := src[(i + 1) % n]
+		out.append(a.lerp(b, 0.25))
+		out.append(a.lerp(b, 0.75))
+	out.append(out[0])
+	return out
 
 
 func arc_of_point(target: Vector3) -> float:

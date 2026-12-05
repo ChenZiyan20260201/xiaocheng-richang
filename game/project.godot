@@ -10,6 +10,8 @@ config_version=5
 
 [application]
 
+config/version="2.3.0"
+
 config/name="小城日常"
 config/description="生活向 3D 城市日常 Demo"
 run/main_scene="res://scenes/ui/main_menu.tscn"
@@ -19,8 +21,13 @@ config/icon="res://icon.svg"
 [autoload]
 
 Settings="*res://autoload/settings.gd"
+Net="*res://scripts/net.gd"
+Account="*res://autoload/account.gd"
+Profile="*res://autoload/profile.gd"
 
 [display]
+
+window/handheld/orientation=4
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
@@ -74,6 +81,10 @@ theme/custom_font="res://assets/fonts/NotoSansSC-Regular.otf"
 theme/default_font_multichannel_signed_distance_field=true
 
 [rendering]
+
+limits/opengl/max_renderable_lights=512
+
+textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
