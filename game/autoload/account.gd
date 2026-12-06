@@ -206,15 +206,23 @@ func cloud_pull() -> Dictionary:
 		"save": save, "error": ""}
 
 
-## 推云端存档：payload 由 Profile 组装
-func cloud_push(payload: Dictionary, version: String) -> Dictionary:
+## 推云端存档：payload 由 Profile 组装；base_rev 是本地记着的云端版本号
+## 带版本号过去，云端发现比自己记的新，就会 409 + 把最新那份还回来（conflict）
+func cloud_push(payload: Dictionary, version: String, base_rev: int = -1) -> Dictionary:
 	if not is_logged_in():
 		return {"ok": false, "error": "没有登录"}
 	var body := {"data": payload, "version": version,
 		"updated_at": String(payload.get("updated_at", ""))}
+	if base_rev >= 0:
+		body["base_rev"] = base_rev
 	var res: Dictionary = await _request_json(HTTPClient.METHOD_PUT, "/save", body, 20.0)
 	if not bool(res.get("ok", false)):
+		var info: Variant = res.get("data", null)
+		if res.get("code", 0) == 409 and info is Dictionary and bool(info.get("conflict", false)):
+			cloud_state.emit("云端有更新的存档", true)
+			return {"ok": false, "conflict": true, "save": info.get("save", null),
+				"rev": int(info.get("rev", 0)), "error": String(info.get("error", ""))}
 		cloud_state.emit("云端保存失败：%s" % String(res.get("error", "")), false)
 		return {"ok": false, "error": String(res.get("error", ""))}
 	cloud_state.emit("已保存到云端", true)
-	return {"ok": true, "error": ""}
+	return {"ok": true, "rev": int(res["data"].get("rev", -1)), "error": ""}

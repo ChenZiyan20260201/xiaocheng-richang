@@ -30,6 +30,8 @@ var best_job := 0
 
 ## 本机存档时间（ISO，UTC），用来和云端比新旧
 var saved_at := ""
+## 本地记着的云端存档版本号：后台改一次、游戏推一次都会 +1，数字大的是新的
+var cloud_rev := 0
 ## 云端同步状态
 var cloud_busy := false
 var cloud_text := ""
@@ -121,6 +123,7 @@ func reload() -> void:
 	has_last = false
 	_dirty = false
 	saved_at = ""
+	cloud_rev = 0
 	cloud_text = ""
 	cloud_ok = true
 	_push_wait = -1.0
@@ -147,6 +150,7 @@ func load_profile() -> void:
 	last_yaw = float(cfg.get_value("last", "yaw", 0.0))
 	last_zone = String(cfg.get_value("last", "zone", ""))
 	saved_at = String(cfg.get_value("meta", "saved_at", ""))
+	cloud_rev = int(cfg.get_value("meta", "cloud_rev", 0))
 
 
 func save_profile() -> void:
@@ -167,6 +171,7 @@ func save_profile() -> void:
 		cfg.set_value("last", "yaw", last_yaw)
 		cfg.set_value("last", "zone", last_zone)
 	cfg.set_value("meta", "saved_at", saved_at)
+	cfg.set_value("meta", "cloud_rev", cloud_rev)
 	cfg.set_value("meta", "name", _account_name())
 	var dir := path.get_base_dir()
 	if dir != "" and dir != "user://":
@@ -244,21 +249,76 @@ func sync_cloud() -> Dictionary:
 	if save is Dictionary and save.get("data") is Dictionary:
 		data = save["data"]
 		var cloud_at := String(save.get("updated_at", ""))
-		if not data.is_empty() and _epoch(cloud_at) > _epoch(saved_at):
+		var server_rev := int(save.get("rev", 0))
+		# 版本号优先：后台改过（或别的设备推过）就是新的，直接换成本机存档
+		var newer: bool = server_rev > cloud_rev
+		# 老存档没有版本号时，退回按时间比
+		if not newer and server_rev == cloud_rev and _epoch(cloud_at) > _epoch(saved_at):
+			newer = true
+		if not data.is_empty() and newer:
 			apply_dict(data)
+			cloud_rev = server_rev
 			save_profile()
 			cloud_busy = false
 			_set_cloud_text("已从云端读取「%s」的进度" % String(acc.user_name), true)
 			return {"ok": true, "action": "pulled", "error": ""}
 
 	# 云端没有，或本机更新：把本机这份传上去
-	var pushed: Dictionary = await acc.cloud_push(to_dict(), String(ProjectSettings.get_setting("application/config/version", "")))
+	var ver := String(ProjectSettings.get_setting("application/config/version", ""))
+	var pushed: Dictionary = await acc.cloud_push(to_dict(), ver, cloud_rev)
+	if bool(pushed.get("conflict", false)):
+		# 推的时候云端已经变了（多半是后台刚改完），以云端为准
+		var changed: bool = _apply_remote(pushed.get("save", null), int(pushed.get("rev", 0)))
+		cloud_busy = false
+		if changed:
+			_set_cloud_text("云端有更新的存档，已换成云端那份", true)
+			return {"ok": true, "action": "pulled", "error": ""}
 	cloud_busy = false
 	if bool(pushed.get("ok", false)):
+		if int(pushed.get("rev", -1)) >= 0:
+			cloud_rev = int(pushed.get("rev", cloud_rev))
+			save_profile()
 		_set_cloud_text("进度已存到云端（%s）" % String(acc.user_name), true)
 		return {"ok": true, "action": "pushed", "error": ""}
 	_set_cloud_text("云端保存失败，先存本机", false)
 	return {"ok": false, "action": "none", "error": String(pushed.get("error", ""))}
+
+
+## 把云端那份原样写进本机（不看时间、不看版本），用于「以云端为准」
+func _apply_remote(save: Variant, rev: int) -> bool:
+	if not (save is Dictionary) or not (save.get("data") is Dictionary):
+		return false
+	var data: Dictionary = save["data"]
+	if data.is_empty():
+		return false
+	apply_dict(data)
+	cloud_rev = maxi(rev, int(save.get("rev", 0)))
+	save_profile()
+	return true
+
+
+## 手动「从云端覆盖本机」：按钮用，返回是否成功
+func force_pull_cloud() -> Dictionary:
+	var acc := get_node_or_null("/root/Account")
+	if acc == null or not acc.is_logged_in():
+		return {"ok": false, "error": "没有登录"}
+	if cloud_busy:
+		return {"ok": false, "error": "正在同步"}
+	cloud_busy = true
+	var pulled: Dictionary = await acc.cloud_pull()
+	if not bool(pulled.get("ok", false)):
+		cloud_busy = false
+		_set_cloud_text(String(pulled.get("error", "读取云端存档失败")), false)
+		return {"ok": false, "error": String(pulled.get("error", ""))}
+	var save: Variant = pulled.get("save", null)
+	var rev := 0 if not (save is Dictionary) else int(save.get("rev", 0))
+	var ok: bool = _apply_remote(save, rev)
+	cloud_busy = false
+	if not ok:
+		_set_cloud_text("云端还没有存档，先在本机玩一会儿再同步", false)
+		return {"ok": false, "error": "云端没有存档"}
+	_set_cloud_text("已用云端存档覆盖本机", true)
+	return {"ok": true, "error": ""}
 
 
 ## 后台推一次（不阻塞游戏）；没有登录就直接跳过
@@ -270,9 +330,18 @@ func push_cloud() -> Dictionary:
 		_push_wait = PUSH_DELAY
 		return {"ok": false, "error": "正在同步"}
 	cloud_busy = true
-	var res: Dictionary = await acc.cloud_push(to_dict(), String(ProjectSettings.get_setting("application/config/version", "")))
+	var res: Dictionary = await acc.cloud_push(to_dict(), String(ProjectSettings.get_setting("application/config/version", "")), cloud_rev)
 	cloud_busy = false
+	if bool(res.get("conflict", false)):
+		var changed: bool = _apply_remote(res.get("save", null), int(res.get("rev", 0)))
+		if changed:
+			_set_cloud_text("云端有更新的存档，已换成云端那份", true)
+			return {"ok": true, "action": "pulled"}
+		return {"ok": false, "error": "云端有更新的存档"}
 	if bool(res.get("ok", false)):
+		if int(res.get("rev", -1)) >= 0:
+			cloud_rev = int(res.get("rev", cloud_rev))
+			save_profile()
 		_set_cloud_text("已保存到云端 · %s" % _clock_text(), true)
 	else:
 		_set_cloud_text("云端保存失败，存档在本机", false)

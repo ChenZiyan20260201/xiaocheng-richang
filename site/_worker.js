@@ -288,15 +288,30 @@ async function handleApi(request, env, url) {
     if (!data || typeof data !== "object") {
       return json({ ok: false, error: "存档内容不合法" }, 400);
     }
+    // 版本号：任何一方（游戏 / 后台）写一次就 +1，客户端按版本号判断谁新
+    const curRaw = await env.USERS.get(key);
+    let cur = null;
+    try {
+      cur = curRaw ? JSON.parse(curRaw) : null;
+    } catch {}
+    const curRev = cur ? Number(cur.rev || 0) : 0;
+    const baseRev = body.base_rev === undefined || body.base_rev === null ? null : Number(body.base_rev);
+    // 客户端拿着旧版本号来写，说明后台在这期间改过：拒绝并把它最新的那份还回去
+    if (baseRev !== null && Number.isFinite(baseRev) && curRev > baseRev) {
+      return json({ ok: false, conflict: true, error: "云端有更新的存档", save: cur, rev: curRev }, 409);
+    }
+    const now = new Date().toISOString();
+    const rev = curRev + 1;
     const packed = JSON.stringify({
       name: sess.name,
-      updated_at: String(body.updated_at || new Date().toISOString()),
+      updated_at: now,
       version: String(body.version || ""),
+      rev,
       data,
     });
     if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大" }, 413);
     await env.USERS.put(key, packed);
-    return json({ ok: true, updated_at: String(body.updated_at || ""), bytes: packed.length });
+    return json({ ok: true, updated_at: now, rev, bytes: packed.length });
   }
 
   // ---- 管理员接口：只认管理员账号的会话，普通账号一律 403
@@ -423,16 +438,24 @@ async function handleApi(request, env, url) {
       const rec = await loadUser(env, name);
       if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
       const now = new Date().toISOString();
+      const curRaw = await env.USERS.get(saveKey(rec.name));
+      let curRev = 0;
+      try {
+        curRev = curRaw ? Number(JSON.parse(curRaw).rev || 0) : 0;
+      } catch {}
+      const rev = curRev + 1;
       const packed = JSON.stringify({
         name: rec.name,
         updated_at: now,
         version: String(body.version || "admin"),
+        rev,
+        by: adminName,
         data,
       });
       if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大（上限 256KB）" }, 413);
       await env.USERS.put(saveKey(name), packed);
       await writeAudit(env, adminName, "save", rec.name, "改存档 · " + packed.length + " 字节");
-      return json({ ok: true, name: rec.name, updated_at: now, bytes: packed.length });
+      return json({ ok: true, name: rec.name, updated_at: now, rev, bytes: packed.length });
     }
 
     if (path === "/api/admin/ban" && request.method === "POST") {

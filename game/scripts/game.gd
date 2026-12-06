@@ -66,6 +66,9 @@ func _ready() -> void:
 	_style_ui()
 	_setup_touch()
 	_setup_net()
+	# 进城时再对齐一次云端：后台刚改完数据也能在这一步生效
+	if Account.is_logged_in():
+		_sync_on_enter.call_deferred()
 
 	resume_button.pressed.connect(_resume)
 	pause_settings_button.pressed.connect(_open_settings)
@@ -198,6 +201,7 @@ func _style_ui() -> void:
 ## 暂停面板里直接给一条灵敏度滑杆 + 云端保存状态
 var _sens_slider: HSlider = null
 var _sens_value: Label = null
+var _cloud_pull_btn: Button
 var _cloud_label: Label = null
 var _saving_out := false
 
@@ -239,6 +243,14 @@ func _build_pause_extras() -> void:
 	box.add_child(_cloud_label)
 	box.move_child(_cloud_label, to_menu_button.get_index())
 
+	# 「从云端覆盖本机」：后台改完数据，进来点一下就换成本机的
+	_cloud_pull_btn = Button.new()
+	_cloud_pull_btn.text = "用云端存档覆盖本机"
+	UIStyle.style_button(_cloud_pull_btn, 14)
+	_cloud_pull_btn.pressed.connect(_on_pull_cloud_pressed)
+	box.add_child(_cloud_pull_btn)
+	box.move_child(_cloud_pull_btn, to_menu_button.get_index())
+
 	_sens_slider.value_changed.connect(_on_pause_sensitivity)
 	_refresh_cloud_label()
 
@@ -247,6 +259,34 @@ func _on_pause_sensitivity(value: float) -> void:
 	Settings.set_mouse_sensitivity(value / 100.0)
 	if _sens_value != null:
 		_sens_value.text = "%.2f" % Settings.mouse_sensitivity
+
+
+func _sync_on_enter() -> void:
+	var res: Dictionary = await Profile.sync_cloud()
+	if String(res.get("action", "")) == "pulled":
+		_refresh_from_profile()
+
+
+func _on_pull_cloud_pressed() -> void:
+	if not Account.is_logged_in():
+		return
+	_cloud_pull_btn.disabled = true
+	var res: Dictionary = await Profile.force_pull_cloud()
+	_cloud_pull_btn.disabled = false
+	_refresh_cloud_label()
+	if not bool(res.get("ok", false)):
+		_cloud_pull_btn.text = String(res.get("error", "同步失败"))
+	else:
+		_cloud_pull_btn.text = "已换成云端存档"
+		_refresh_from_profile()
+
+
+## 从云端换过存档后，把界面上的钱和位置刷新一遍
+func _refresh_from_profile() -> void:
+	_refresh_cloud_label()
+	if player != null and Profile.has_last:
+		player.global_position = Profile.last_pos
+		player.rotation.y = Profile.last_yaw
 
 
 func _refresh_cloud_label() -> void:
