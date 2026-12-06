@@ -1,11 +1,11 @@
 {
-  "state": "idle",
-  "version": "v2.4.3",
-  "plan": "",
-  "eta": null,
-  "started_at": null,
+  "state": "active",
+  "version": "v2.4.4",
+  "plan": "工资限速到 1 元/分钟",
+  "eta": "2026-12-06T04:20:00+00:00",
+  "started_at": "2026-12-06T03:40:00+00:00",
   "adjust": "",
-  "updated_at": "2026-12-06T03:32:00+00:00",
+  "updated_at": "2026-12-06T03:40:00+00:00",
   "last": {
     "version": "v2.4.3",
     "started_at": "2026-12-06T03:15:00+00:00",

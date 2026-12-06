@@ -14,6 +14,11 @@ var has_last := false
 var _dirty := false
 var _flush := 0.0
 var earned_total := 0
+## 待发工资：打工赚的先记在这儿，按分钟发放，每分钟最多到账 ¥1
+var wage_pool := 0.0
+var _wage_timer := 0.0
+const WAGE_PERIOD := 60.0
+const WAGE_MAX := 600.0
 var jobs_done := 0
 var chars_typed := 0
 var best_job := 0
@@ -40,6 +45,19 @@ func _process(delta: float) -> void:
 			_dirty = false
 			save_profile()
 			_queue_push()
+	# 工资发放：池子里有钱，每满 60 秒到账 ¥1（上限就是 1 元/分钟）
+	if wage_pool >= 1.0:
+		_wage_timer += delta
+		while _wage_timer >= WAGE_PERIOD and wage_pool >= 1.0:
+			_wage_timer -= WAGE_PERIOD
+			wage_pool = maxf(wage_pool - 1.0, 0.0)
+			money += 1
+			earned_total += 1
+			_dirty = true
+			save_profile()
+			_queue_push()
+	else:
+		_wage_timer = 0.0
 	if _push_wait >= 0.0:
 		_push_wait -= delta
 		if _push_wait < 0.0:
@@ -63,6 +81,8 @@ func reload() -> void:
 	jobs_done = 0
 	chars_typed = 0
 	best_job = 0
+	wage_pool = 0.0
+	_wage_timer = 0.0
 	last_pos = Vector3.ZERO
 	last_yaw = 0.0
 	last_zone = ""
@@ -86,6 +106,7 @@ func load_profile() -> void:
 	jobs_done = maxi(int(cfg.get_value("work", "jobs_done", jobs_done)), 0)
 	chars_typed = maxi(int(cfg.get_value("work", "chars_typed", chars_typed)), 0)
 	best_job = maxi(int(cfg.get_value("work", "best_job", best_job)), 0)
+	wage_pool = maxf(float(cfg.get_value("work", "wage_pool", wage_pool)), 0.0)
 	has_last = bool(cfg.get_value("last", "valid", false))
 	last_pos = cfg.get_value("last", "pos", Vector3.ZERO)
 	last_yaw = float(cfg.get_value("last", "yaw", 0.0))
@@ -101,6 +122,7 @@ func save_profile() -> void:
 	cfg.set_value("work", "jobs_done", jobs_done)
 	cfg.set_value("work", "chars_typed", chars_typed)
 	cfg.set_value("work", "best_job", best_job)
+	cfg.set_value("work", "wage_pool", snappedf(wage_pool, 0.01))
 	cfg.set_value("last", "valid", has_last)
 	if has_last:
 		cfg.set_value("last", "pos", last_pos)
@@ -128,6 +150,7 @@ func to_dict() -> Dictionary:
 		"jobs_done": jobs_done,
 		"chars_typed": chars_typed,
 		"best_job": best_job,
+		"wage_pool": snappedf(wage_pool, 0.01),
 		"last": {
 			"valid": has_last,
 			"x": last_pos.x, "y": last_pos.y, "z": last_pos.z,
@@ -145,6 +168,7 @@ func apply_dict(data: Dictionary) -> void:
 	jobs_done = maxi(int(data.get("jobs_done", 0)), 0)
 	chars_typed = maxi(int(data.get("chars_typed", 0)), 0)
 	best_job = maxi(int(data.get("best_job", 0)), 0)
+	wage_pool = maxf(float(data.get("wage_pool", 0.0)), 0.0)
 	var last: Dictionary = data.get("last", {}) if data.get("last") is Dictionary else {}
 	has_last = bool(last.get("valid", false))
 	last_pos = Vector3(float(last.get("x", 0.0)), float(last.get("y", 0.0)), float(last.get("z", 0.0)))
@@ -241,31 +265,41 @@ func _epoch(iso: String) -> int:
 
 
 ## 打工结算：按字数给钱（每字 0.2 元 + 整单奖励），结算后立即存档并同步云端
-func pay_job(chars: int, tips: int) -> int:
+func pay_job(chars: int, tips: int) -> float:
 	if chars <= 0:
-		return 0
-	var amount: int = int(round(float(chars) * 0.2)) + maxi(tips, 0)
-	money += amount
-	earned_total += amount
+		return 0.0
+	var amount: float = snappedf(float(chars) * 0.02 + float(maxi(tips, 0)) * 0.1, 0.1)
+	return add_wage(amount, chars)
+
+
+## 把一笔工资放进待发池：不会立刻进余额，按 1 元/分钟发放
+func add_wage(amount: float, chars: int = 0) -> float:
+	if amount <= 0.0:
+		return 0.0
+	wage_pool = minf(wage_pool + amount, WAGE_MAX)
 	jobs_done += 1
 	chars_typed += chars
-	best_job = maxi(best_job, amount)
+	best_job = maxi(best_job, int(round(amount * 10.0)))
 	save_profile()
 	_queue_push()
 	return amount
 
 
 ## 其它小活（清点、算账、手速）的结算：金额由玩法自己算好再进来
-func pay_flat(amount: int, jobs: int = 1) -> int:
-	if amount <= 0:
-		return 0
-	money += amount
-	earned_total += amount
+func pay_flat(amount: float, jobs: int = 1) -> float:
+	if amount <= 0.0:
+		return 0.0
+	wage_pool = minf(wage_pool + amount, WAGE_MAX)
 	jobs_done += maxi(jobs, 1)
-	best_job = maxi(best_job, amount)
+	best_job = maxi(best_job, int(round(amount * 10.0)))
 	save_profile()
 	_queue_push()
 	return amount
+
+
+## 待发工资还剩多少，给界面显示用
+func wage_text() -> String:
+	return "¥%.1f" % wage_pool
 
 
 func spend(amount: int) -> bool:

@@ -29,7 +29,7 @@ var _work_box: Control
 var _tab_wallet: Button
 var _tab_work: Button
 var _target := ""
-var _session_earn := 0
+var _session_earn := 0.0
 var _session_jobs := 0
 var _where := "home"
 var _account_label: Label = null
@@ -46,7 +46,7 @@ var _count_prompt: Label = null
 var _count_status: Label = null
 var _count_buttons: Array[Button] = []
 var _count_round := 0
-var _count_earn := 0
+var _count_earn := 0.0
 var _count_answer := 0
 var _count_target := "★"
 
@@ -56,7 +56,7 @@ var _math_input: LineEdit = null
 var _math_status: Label = null
 var _math_answer := 0
 var _math_round := 0
-var _math_earn := 0
+var _math_earn := 0.0
 var _math_streak := 0
 
 # 手速
@@ -155,7 +155,7 @@ func _ready() -> void:
 	_money_label.add_theme_font_size_override("font_size", 54)
 	_money_label.add_theme_color_override("font_color", UIStyle.ACCENT)
 	_wallet_box.add_child(_money_label)
-	for key in ["累计赚取", "完成单数", "累计字数", "最高单笔"]:
+	for key in ["累计赚取", "完成单数", "累计字数", "待发工资"]:
 		var row := HBoxContainer.new()
 		_wallet_box.add_child(row)
 		var k := Label.new()
@@ -170,7 +170,7 @@ func _ready() -> void:
 		row.add_child(v)
 		_stat_labels[key] = v
 	var tip := Label.new()
-	tip.text = "四个软件都能挣：打字（照着打一遍）、清点库存（数符号）、算账（心算对账）、手速（10 秒猛按）。工资都进这张卡。"
+	tip.text = "四个软件都能挣：打字、清点库存、算账、手速。工资先记在「待发工资」里，每分钟最多到账 ¥1，攒够 1 元就自动进余额。"
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UIStyle.style_body(tip, 16)
 	_wallet_box.add_child(tip)
@@ -243,7 +243,7 @@ func _build_count_box(col: VBoxContainer) -> void:
 	_count_box.add_theme_constant_override("separation", 12)
 	col.add_child(_count_box)
 	var cap := Label.new()
-	cap.text = "清点库存 · 数清屏幕上指定的符号有几个，一轮 5 题（答对 ¥3，后三题连对再加 ¥1）"
+	cap.text = "清点库存 · 数清屏幕上指定的符号有几个，一轮 5 题（答对 ¥0.3，后三题连对再加 ¥0.1）"
 	UIStyle.style_body(cap, 16)
 	_count_box.add_child(cap)
 	_count_prompt = Label.new()
@@ -283,7 +283,7 @@ func _show_count() -> void:
 func _start_count_round() -> void:
 	_count_round = 0
 	_count_earn = 0
-	_count_status.text = "一轮 5 题，答对一题 ¥3，连对另有加成。"
+	_count_status.text = "一轮 5 题，答对一题 ¥0.3，后三题连对再加 ¥0.1。"
 	_next_count_question()
 
 
@@ -294,7 +294,7 @@ func _next_count_question() -> void:
 		for b in _count_buttons:
 			b.text = "—"
 			b.disabled = true
-		_count_status.text = "本轮 5 题赚了 ¥%d。想接着干就再点一下「清点库存」。" % _count_earn
+		_count_status.text = "本轮 5 题赚了 ¥%.1f（待发）。想接着干就再点一下「清点库存」。" % _count_earn
 		_count_round = 0
 		return
 	_count_round += 1
@@ -331,10 +331,10 @@ func _next_count_question() -> void:
 func _count_answer_with(btn: Button) -> void:
 	var pick := int(btn.text)
 	if pick == _count_answer:
-		var bonus := 1 if _count_round >= 3 else 0
-		var pay: int = Profile.pay_flat(3 + bonus)
+		var bonus := 0.1 if _count_round >= 3 else 0.0
+		var pay: float = Profile.pay_flat(0.3 + bonus)
 		_count_earn += pay
-		_count_status.text = "对了，+¥%d%s" % [pay, "（连对加成）" if bonus > 0 else ""]
+		_count_status.text = "对了，+¥%.1f%s" % [pay, "（连对加成）" if bonus > 0.0 else ""]
 		_count_status.add_theme_color_override("font_color", UIStyle.ACCENT)
 		_refresh_wallet()
 		await get_tree().create_timer(0.45).timeout
@@ -355,7 +355,7 @@ func _build_math_box(col: VBoxContainer) -> void:
 	_math_box.add_theme_constant_override("separation", 12)
 	col.add_child(_math_box)
 	var cap := Label.new()
-	cap.text = "算账 · 帮店里对账，两位加减，答对 ¥3，连对最多再加 ¥3"
+	cap.text = "算账 · 帮店里对账，两位加减，答对 ¥0.3，连对最多再加 ¥0.3"
 	UIStyle.style_body(cap, 16)
 	_math_box.add_child(cap)
 	_math_prompt = Label.new()
@@ -394,7 +394,7 @@ func _show_math() -> void:
 	_show_only(_math_box)
 	_math_box.visible = true
 	if _math_prompt.text == "":
-		_math_status.text = "对一题 ¥3，连着对第 4 题起每题多给 ¥3（上限 ¥6）。"
+		_math_status.text = "对一题 ¥0.3，连着对第 4 题起每题多给 ¥0.1（上限 ¥0.6）。"
 		_next_math_question()
 	_math_input.grab_focus()
 
@@ -424,11 +424,11 @@ func _on_math_submit(text: String) -> void:
 		return
 	if int(typed) == _math_answer:
 		_math_streak += 1
-		var bonus: int = mini((_math_streak - 1) / 2, 3)
-		var pay: int = Profile.pay_flat(3 + bonus)
+		var bonus: float = minf(float((_math_streak - 1) / 2) * 0.1, 0.3)
+		var pay: float = Profile.pay_flat(0.3 + bonus)
 		_math_round += 1
 		_math_earn += pay
-		_math_status.text = "对了，+¥%d（连对 %d 题）· 本次算账 ¥%d" % [pay, _math_streak, _math_earn]
+		_math_status.text = "对了，+¥%.1f（连对 %d 题）· 本次算账 ¥%.1f" % [pay, _math_streak, _math_earn]
 		_math_status.add_theme_color_override("font_color", UIStyle.ACCENT)
 		_refresh_wallet()
 		_next_math_question()
@@ -447,7 +447,7 @@ func _build_speed_box(col: VBoxContainer) -> void:
 	_speed_box.add_theme_constant_override("separation", 12)
 	col.add_child(_speed_box)
 	var cap := Label.new()
-	cap.text = "手速 · 10 秒里按得越多越好，每 8 下 ¥1（最多 ¥15）"
+	cap.text = "手速 · 10 秒里按得越多越好，每 8 下 ¥0.1（一轮最多 ¥1.5）"
 	UIStyle.style_body(cap, 16)
 	_speed_box.add_child(cap)
 	_speed_time = Label.new()
@@ -504,14 +504,14 @@ func _process(delta: float) -> void:
 
 func _finish_speed() -> void:
 	_speed_running = false
-	var pay: int = mini(int(_speed_hits / 8), 15)
-	if pay > 0:
+	var pay: float = minf(snappedf(float(_speed_hits) * 0.0125, 0.1), 1.5)
+	if pay > 0.0:
 		Profile.pay_flat(pay)
 		_refresh_wallet()
-		_speed_status.text = "10 秒按了 %d 下，+¥%d。再来一轮？" % [_speed_hits, pay]
+		_speed_status.text = "10 秒按了 %d 下，+¥%.1f（待发）。再来一轮？" % [_speed_hits, pay]
 		_speed_status.add_theme_color_override("font_color", UIStyle.ACCENT)
 	else:
-		_speed_status.text = "只按了 %d 下，不到 8 下没钱。再试一次。" % _speed_hits
+		_speed_status.text = "只按了 %d 下，不到 8 下不给钱。再试一次。" % _speed_hits
 		_speed_status.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
 	_speed_big.text = "再来一轮（10 秒）"
 
@@ -585,7 +585,7 @@ func _refresh_wallet() -> void:
 	_stat_labels["累计赚取"].text = "¥ %d" % Profile.earned_total
 	_stat_labels["完成单数"].text = "%d 单" % Profile.jobs_done
 	_stat_labels["累计字数"].text = "%d 字" % Profile.chars_typed
-	_stat_labels["最高单笔"].text = "¥ %d" % Profile.best_job
+	_stat_labels["待发工资"].text = Profile.wage_text() + "（每分钟到账 ¥1）"
 	if _account_label != null:
 		var acc := get_node_or_null("/root/Account")
 		if acc != null and acc.is_logged_in():
@@ -601,7 +601,7 @@ func _new_target() -> void:
 	_target = pick
 	_work_target.text = _target
 	_work_input.text = ""
-	_work_msg.text = "字数是 %d 个字符，每字 0.2 元，整句一次打对另加 1 元。" % _target.length()
+	_work_msg.text = "字数是 %d 个字符，每字 0.02 元，整句一次打对另加 0.1 元。" % _target.length()
 
 
 func _on_submit(text: String) -> void:
@@ -614,12 +614,12 @@ func _on_submit(text: String) -> void:
 		_work_msg.text = "打错了，再对着上面那行来一遍（区分大小写和空格）。"
 		_work_msg.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
 		return
-	var pay: int = Profile.pay_job(_target.length(), 1)
+	var pay: float = Profile.pay_job(_target.length(), 1)
 	_session_earn += pay
 	_session_jobs += 1
-	_work_msg.text = "完成 +¥%d（%d 字 × 0.2 + 1 元整句奖励）" % [pay, _target.length()]
+	_work_msg.text = "完成 +¥%.1f（进了待发工资）" % pay
 	_work_msg.add_theme_color_override("font_color", UIStyle.ACCENT)
-	_work_session.text = "本次开机：%d 单 · ¥%d" % [_session_jobs, _session_earn]
+	_work_session.text = "本次开机：%d 单 · ¥%.1f（待发）" % [_session_jobs, _session_earn]
 	_refresh_wallet()
 	_new_target()
 	_work_input.grab_focus()
