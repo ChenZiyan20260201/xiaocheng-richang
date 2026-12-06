@@ -160,10 +160,29 @@
 </div>
 
 <script>
-const TOKEN_KEY = "xcrc_admin_token";
-let token = localStorage.getItem(TOKEN_KEY) || "";
+// 与官网共用一份登录态：官网登录过，这里直接进；这里登录，官网也跟着登录
+const TOKEN_KEY = "xcrc_account";
+const LEGACY_KEY = "xcrc_admin_token";
 let rows = [];
 let current = null;
+
+function readStore() {
+  try {
+    const raw = localStorage.getItem(TOKEN_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveStore(name, tok) {
+  try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ name, token: tok, at: Date.now() })); } catch {}
+}
+
+let token = (() => {
+  const st = readStore();
+  if (st && st.token) return st.token;
+  const legacy = localStorage.getItem(LEGACY_KEY) || "";
+  return legacy;
+})();
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n || 0).toLocaleString("zh-CN");
@@ -198,11 +217,25 @@ function setLoggedIn(name) {
 
 function setLoggedOut(msg) {
   token = "";
-  localStorage.removeItem(TOKEN_KEY);
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(LEGACY_KEY);
+  } catch {}
   $("panel").style.display = "none";
   $("who").style.display = "none";
   $("login-box").style.display = "";
   if (msg) { $("login-msg").textContent = msg; $("login-msg").className = "msg err"; }
+}
+
+// 官网登录的是普通账号：只提示，不动官网登录态
+function showNoPermission(name) {
+  $("panel").style.display = "none";
+  $("who").style.display = "none";
+  $("login-box").style.display = "";
+  $("login-msg").textContent = (name ? "现在是「" + name + "」登录，不是管理员。" : "当前账号不是管理员。") + "换 ChenZiyan 账号登录才能进后台。";
+  $("login-msg").className = "msg err";
+  $("login-name").value = "ChenZiyan";
+  $("login-pass").focus();
 }
 
 async function login() {
@@ -214,7 +247,8 @@ async function login() {
   $("login-btn").disabled = false;
   if (!out.ok) { $("login-msg").textContent = out.error || "登录失败"; $("login-msg").className = "msg err"; return; }
   token = out.token;
-  localStorage.setItem(TOKEN_KEY, token);
+  saveStore(out.name, token);
+  localStorage.removeItem(LEGACY_KEY);
   const me = await api("/api/admin/overview");
   if (!me.ok) { setLoggedOut(me.error || "这个账号没有管理权限"); return; }
   $("login-msg").textContent = "";
@@ -390,10 +424,19 @@ $("b-do").addEventListener("click", doBan);
 (async function boot() {
   if (!token) return;
   const me = await api("/api/admin/overview");
-  if (!me.ok) { setLoggedOut(me.error || "请重新登录"); return; }
-  setLoggedIn(me.admin);
-  renderOverview(me);
-  await loadUsers();
+  if (me.ok) {
+    setLoggedIn(me.admin);
+    renderOverview(me);
+    await loadUsers();
+    return;
+  }
+  if (String(me.error || "").includes("管理权限")) {
+    const st = readStore();
+    showNoPermission(st && st.name);
+    token = "";
+    return;
+  }
+  setLoggedOut(me.error || "请重新登录");
 })();
 </script>
 </body>
