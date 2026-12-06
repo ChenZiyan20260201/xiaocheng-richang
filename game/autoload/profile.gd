@@ -255,6 +255,19 @@ func pay_job(chars: int, tips: int) -> int:
 	return amount
 
 
+## 其它小活（清点、算账、手速）的结算：金额由玩法自己算好再进来
+func pay_flat(amount: int, jobs: int = 1) -> int:
+	if amount <= 0:
+		return 0
+	money += amount
+	earned_total += amount
+	jobs_done += maxi(jobs, 1)
+	best_job = maxi(best_job, amount)
+	save_profile()
+	_queue_push()
+	return amount
+
+
 func spend(amount: int) -> bool:
 	if amount <= 0 or money < amount:
 		return false

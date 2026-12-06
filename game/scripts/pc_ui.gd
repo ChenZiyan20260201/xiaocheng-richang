@@ -33,6 +33,39 @@ var _session_earn := 0
 var _session_jobs := 0
 var _where := "home"
 var _account_label: Label = null
+# 新增的几个「小软件」
+var _count_box: VBoxContainer = null
+var _math_box: VBoxContainer = null
+var _speed_box: VBoxContainer = null
+var _tabs_bar: HBoxContainer = null
+var _app_boxes: Array[Control] = []
+
+# 清点库存
+var _count_grid: Label = null
+var _count_prompt: Label = null
+var _count_status: Label = null
+var _count_buttons: Array[Button] = []
+var _count_round := 0
+var _count_earn := 0
+var _count_answer := 0
+var _count_target := "★"
+
+# 算账
+var _math_prompt: Label = null
+var _math_input: LineEdit = null
+var _math_status: Label = null
+var _math_answer := 0
+var _math_round := 0
+var _math_earn := 0
+var _math_streak := 0
+
+# 手速
+var _speed_big: Button = null
+var _speed_status: Label = null
+var _speed_time: Label = null
+var _speed_hits := 0
+var _speed_left := 0.0
+var _speed_running := false
 
 
 func _ready() -> void:
@@ -85,6 +118,7 @@ func _ready() -> void:
 
 	# 标签页
 	var tabs := HBoxContainer.new()
+	_tabs_bar = tabs
 	tabs.add_theme_constant_override("separation", 10)
 	col.add_child(tabs)
 	_tab_wallet = Button.new()
@@ -99,6 +133,13 @@ func _ready() -> void:
 	_tab_work.custom_minimum_size = Vector2(180, 48)
 	_tab_work.pressed.connect(_show_work)
 	tabs.add_child(_tab_work)
+
+	var tab_count := _mk_tab("清点库存", _show_count)
+	var tab_math := _mk_tab("算账", _show_math)
+	var tab_speed := _mk_tab("手速", _show_speed)
+	tabs.add_child(tab_count)
+	tabs.add_child(tab_math)
+	tabs.add_child(tab_speed)
 
 	# 余额页
 	_wallet_box = VBoxContainer.new()
@@ -129,7 +170,7 @@ func _ready() -> void:
 		row.add_child(v)
 		_stat_labels[key] = v
 	var tip := Label.new()
-	tip.text = "工资都在这儿：去「打字赚钱」照着屏幕上的字打一遍，打完回车，按字数结算。"
+	tip.text = "四个软件都能挣：打字（照着打一遍）、清点库存（数符号）、算账（心算对账）、手速（10 秒猛按）。工资都进这张卡。"
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UIStyle.style_body(tip, 16)
 	_wallet_box.add_child(tip)
@@ -188,6 +229,318 @@ func _ready() -> void:
 	_work_box.add_child(_work_session)
 
 
+	_build_count_box(col)
+	_build_math_box(col)
+	_build_speed_box(col)
+	_app_boxes = [_wallet_box, _work_box, _count_box, _math_box, _speed_box]
+	_show_only(_wallet_box)
+
+
+# ---------------- 清点库存
+func _build_count_box(col: VBoxContainer) -> void:
+	_count_box = VBoxContainer.new()
+	_count_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_count_box.add_theme_constant_override("separation", 12)
+	col.add_child(_count_box)
+	var cap := Label.new()
+	cap.text = "清点库存 · 数清屏幕上指定的符号有几个，一轮 5 题（答对 ¥3，后三题连对再加 ¥1）"
+	UIStyle.style_body(cap, 16)
+	_count_box.add_child(cap)
+	_count_prompt = Label.new()
+	_count_prompt.add_theme_font_size_override("font_size", 24)
+	_count_prompt.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_count_box.add_child(_count_prompt)
+	_count_grid = Label.new()
+	_count_grid.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_count_grid.add_theme_font_size_override("font_size", 30)
+	_count_grid.add_theme_color_override("font_color", UIStyle.ACCENT)
+	_count_grid.custom_minimum_size = Vector2(0, 120)
+	_count_box.add_child(_count_grid)
+	var opts := HBoxContainer.new()
+	opts.add_theme_constant_override("separation", 12)
+	_count_box.add_child(opts)
+	for i in range(4):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(120, 52)
+		UIStyle.style_button(b, 22)
+		b.pressed.connect(func() -> void: _count_answer_with(b))
+		opts.add_child(b)
+		_count_buttons.append(b)
+	_count_status = Label.new()
+	_count_status.text = ""
+	_count_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIStyle.style_body(_count_status, 17)
+	_count_box.add_child(_count_status)
+
+
+func _show_count() -> void:
+	_show_only(_count_box)
+	if _count_round == 0:
+		_start_count_round()
+	_count_box.visible = true
+
+
+func _start_count_round() -> void:
+	_count_round = 0
+	_count_earn = 0
+	_count_status.text = "一轮 5 题，答对一题 ¥3，连对另有加成。"
+	_next_count_question()
+
+
+func _next_count_question() -> void:
+	if _count_round >= 5:
+		_count_prompt.text = "这一轮结束"
+		_count_grid.text = ""
+		for b in _count_buttons:
+			b.text = "—"
+			b.disabled = true
+		_count_status.text = "本轮 5 题赚了 ¥%d。想接着干就再点一下「清点库存」。" % _count_earn
+		_count_round = 0
+		return
+	_count_round += 1
+	var syms := ["★", "●", "▲", "■", "◆"]
+	_count_target = syms[randi() % syms.size()]
+	var others: Array[String] = []
+	for sym in syms:
+		if sym != _count_target:
+			others.append(sym)
+	var total := randi_range(18, 30)
+	var target_count := 0
+	var text := ""
+	for i in range(total):
+		var sym := _count_target if randf() < 0.3 else String(others[randi() % others.size()])
+		if sym == _count_target:
+			target_count += 1
+		text += sym
+		if (i + 1) % 8 == 0:
+			text += "\n"
+	_count_answer = target_count
+	_count_prompt.text = "第 %d / 5 题：这一屏有几个 %s ？" % [_count_round, _count_target]
+	_count_grid.text = text
+	var options: Array[int] = [target_count]
+	while options.size() < 4:
+		var v := target_count + randi_range(-4, 4)
+		if v > 0 and not options.has(v):
+			options.append(v)
+	options.shuffle()
+	for i in range(4):
+		_count_buttons[i].text = str(options[i])
+		_count_buttons[i].disabled = false
+
+
+func _count_answer_with(btn: Button) -> void:
+	var pick := int(btn.text)
+	if pick == _count_answer:
+		var bonus := 1 if _count_round >= 3 else 0
+		var pay: int = Profile.pay_flat(3 + bonus)
+		_count_earn += pay
+		_count_status.text = "对了，+¥%d%s" % [pay, "（连对加成）" if bonus > 0 else ""]
+		_count_status.add_theme_color_override("font_color", UIStyle.ACCENT)
+		_refresh_wallet()
+		await get_tree().create_timer(0.45).timeout
+		_next_count_question()
+	else:
+		_count_status.text = "不对，正确答案是 %d。这题不算钱，下一题。" % _count_answer
+		_count_status.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
+		for b in _count_buttons:
+			b.disabled = true
+		await get_tree().create_timer(0.9).timeout
+		_next_count_question()
+
+
+# ---------------- 算账
+func _build_math_box(col: VBoxContainer) -> void:
+	_math_box = VBoxContainer.new()
+	_math_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_math_box.add_theme_constant_override("separation", 12)
+	col.add_child(_math_box)
+	var cap := Label.new()
+	cap.text = "算账 · 帮店里对账，两位加减，答对 ¥3，连对最多再加 ¥3"
+	UIStyle.style_body(cap, 16)
+	_math_box.add_child(cap)
+	_math_prompt = Label.new()
+	_math_prompt.add_theme_font_size_override("font_size", 44)
+	_math_prompt.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_math_prompt.custom_minimum_size = Vector2(0, 70)
+	_math_box.add_child(_math_prompt)
+	_math_input = LineEdit.new()
+	_math_input.placeholder_text = "填答案，回车提交"
+	_math_input.custom_minimum_size = Vector2(0, 54)
+	_math_input.add_theme_font_size_override("font_size", 24)
+	_math_input.text_submitted.connect(_on_math_submit)
+	_math_box.add_child(_math_input)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_math_box.add_child(row)
+	var sub := Button.new()
+	sub.text = "对账 (Enter)"
+	UIStyle.style_button(sub, 19)
+	sub.custom_minimum_size = Vector2(180, 48)
+	sub.pressed.connect(func() -> void: _on_math_submit(_math_input.text))
+	row.add_child(sub)
+	var again := Button.new()
+	again.text = "换一题"
+	UIStyle.style_button(again, 19)
+	again.custom_minimum_size = Vector2(140, 48)
+	again.pressed.connect(_next_math_question)
+	row.add_child(again)
+	_math_status = Label.new()
+	_math_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIStyle.style_body(_math_status, 17)
+	_math_box.add_child(_math_status)
+
+
+func _show_math() -> void:
+	_show_only(_math_box)
+	_math_box.visible = true
+	if _math_prompt.text == "":
+		_math_status.text = "对一题 ¥3，连着对第 4 题起每题多给 ¥3（上限 ¥6）。"
+		_next_math_question()
+	_math_input.grab_focus()
+
+
+func _next_math_question() -> void:
+	var a := randi_range(12, 98)
+	var b := randi_range(11, 88)
+	if randf() < 0.55:
+		if b > a:
+			var t := a
+			a = b
+			b = t
+		_math_prompt.text = "%d − %d = ?" % [a, b]
+		_math_answer = a - b
+	else:
+		_math_prompt.text = "%d + %d = ?" % [a, b]
+		_math_answer = a + b
+	_math_input.text = ""
+	_math_input.grab_focus()
+
+
+func _on_math_submit(text: String) -> void:
+	if not _root.visible or not _math_box.visible:
+		return
+	var typed := text.strip_edges()
+	if typed == "":
+		return
+	if int(typed) == _math_answer:
+		_math_streak += 1
+		var bonus: int = mini((_math_streak - 1) / 2, 3)
+		var pay: int = Profile.pay_flat(3 + bonus)
+		_math_round += 1
+		_math_earn += pay
+		_math_status.text = "对了，+¥%d（连对 %d 题）· 本次算账 ¥%d" % [pay, _math_streak, _math_earn]
+		_math_status.add_theme_color_override("font_color", UIStyle.ACCENT)
+		_refresh_wallet()
+		_next_math_question()
+	else:
+		_math_streak = 0
+		_math_status.text = "算错了，对的是 %d。再对一次接着算。" % _math_answer
+		_math_status.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
+		_math_input.text = ""
+		_math_input.grab_focus()
+
+
+# ---------------- 手速
+func _build_speed_box(col: VBoxContainer) -> void:
+	_speed_box = VBoxContainer.new()
+	_speed_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_speed_box.add_theme_constant_override("separation", 12)
+	col.add_child(_speed_box)
+	var cap := Label.new()
+	cap.text = "手速 · 10 秒里按得越多越好，每 8 下 ¥1（最多 ¥15）"
+	UIStyle.style_body(cap, 16)
+	_speed_box.add_child(cap)
+	_speed_time = Label.new()
+	_speed_time.text = "10.0 s"
+	_speed_time.add_theme_font_size_override("font_size", 40)
+	_speed_time.add_theme_color_override("font_color", UIStyle.ACCENT)
+	_speed_box.add_child(_speed_time)
+	_speed_big = Button.new()
+	_speed_big.text = "开始（10 秒）"
+	UIStyle.style_button(_speed_big, 24)
+	_speed_big.custom_minimum_size = Vector2(0, 110)
+	_speed_big.pressed.connect(_speed_press)
+	_speed_box.add_child(_speed_big)
+	_speed_status = Label.new()
+	_speed_status.text = "按按钮或空格。手速越快，这一轮赚得越多。"
+	_speed_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIStyle.style_body(_speed_status, 17)
+	_speed_box.add_child(_speed_status)
+
+
+func _show_speed() -> void:
+	_show_only(_speed_box)
+	_speed_box.visible = true
+	if not _speed_running:
+		_speed_time.text = "10.0 s"
+		_speed_big.text = "开始（10 秒）"
+
+
+func _speed_press() -> void:
+	if not _root.visible or not _speed_box.visible:
+		return
+	if not _speed_running:
+		_speed_running = true
+		_speed_hits = 0
+		_speed_left = 10.0
+		_speed_big.text = "按！0 下"
+		_speed_status.text = "开始，猛按！"
+		_speed_status.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+		return
+	_speed_hits += 1
+	_speed_big.text = "按！%d 下" % _speed_hits
+
+
+func _process(delta: float) -> void:
+	if not _speed_running:
+		return
+	_speed_left -= delta
+	if _speed_left < 0.0:
+		_speed_left = 0.0
+	_speed_time.text = "%.1f s" % _speed_left
+	if _speed_left <= 0.0:
+		_finish_speed()
+
+
+func _finish_speed() -> void:
+	_speed_running = false
+	var pay: int = mini(int(_speed_hits / 8), 15)
+	if pay > 0:
+		Profile.pay_flat(pay)
+		_refresh_wallet()
+		_speed_status.text = "10 秒按了 %d 下，+¥%d。再来一轮？" % [_speed_hits, pay]
+		_speed_status.add_theme_color_override("font_color", UIStyle.ACCENT)
+	else:
+		_speed_status.text = "只按了 %d 下，不到 8 下没钱。再试一次。" % _speed_hits
+		_speed_status.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
+	_speed_big.text = "再来一轮（10 秒）"
+
+
+func _input(event: InputEvent) -> void:
+	if not _speed_running or not _speed_box.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE:
+			_speed_press()
+			get_viewport().set_input_as_handled()
+
+
+func _mk_tab(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	UIStyle.style_button(b, 19)
+	b.custom_minimum_size = Vector2(148, 48)
+	b.pressed.connect(cb)
+	return b
+
+
+func _show_only(box: Control) -> void:
+	for b in _app_boxes:
+		if b != null:
+			b.visible = false
+	box.visible = true
+
+
 func open(where: String) -> void:
 	_where = where
 	_root.visible = true
@@ -198,6 +551,9 @@ func open(where: String) -> void:
 	_work_session.text = "本次开机：0 单 · ¥0"
 	_work_input.text = ""
 	_new_target()
+	_speed_running = false
+	_speed_time.text = "10.0 s"
+	_speed_big.text = "开始（10 秒）"
 	await get_tree().process_frame
 	_work_input.grab_focus()
 
@@ -215,14 +571,12 @@ func is_open() -> bool:
 
 
 func _show_wallet() -> void:
-	_wallet_box.visible = true
-	_work_box.visible = false
+	_show_only(_wallet_box)
 	_refresh_wallet()
 
 
 func _show_work() -> void:
-	_wallet_box.visible = false
-	_work_box.visible = true
+	_show_only(_work_box)
 	_work_input.grab_focus()
 
 
