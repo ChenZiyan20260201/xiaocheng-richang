@@ -30,12 +30,23 @@ func build(pitch: float, grid_size: int = 7) -> void:
 	# 环线走在真实路面上：街区中心在 (k-(n-1)/2)*pitch，道路中心在街区中心外侧半个 pitch
 	var ring := ((float(grid_size) - 1.0) * 0.5 - 0.5) * pitch
 	ring = maxf(ring, pitch)
-	corners = [
+	build_custom([
 		Vector3(-ring, 0.0, -ring),
 		Vector3(ring, 0.0, -ring),
 		Vector3(ring, 0.0, ring),
 		Vector3(-ring, 0.0, ring),
-	]
+	], STOP_SPOTS)
+
+
+## 按给定折点铺一条闭合线路（8 路这种社区线用），spots 里每项 {name, code, segment, t}
+func build_custom(corner_list: Array, spots: Array) -> void:
+	corners.clear()
+	points = PackedVector3Array()
+	arcs = PackedFloat32Array()
+	stops.clear()
+	total_length = 0.0
+	for c in corner_list:
+		corners.append(c)
 
 	var count := corners.size()
 	for i in count:
@@ -73,7 +84,7 @@ func build(pitch: float, grid_size: int = 7) -> void:
 		arcs[i] = arcs[i - 1] + points[i - 1].distance_to(points[i])
 	total_length = arcs[arcs.size() - 1]
 
-	for spot in STOP_SPOTS:
+	for spot in spots:
 		var segment: int = spot["segment"]
 		var t: float = spot["t"]
 		var a := corners[segment]

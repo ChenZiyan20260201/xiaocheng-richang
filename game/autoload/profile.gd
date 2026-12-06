@@ -19,6 +19,11 @@ var wage_pool := 0.0
 var _wage_timer := 0.0
 const WAGE_PERIOD := 60.0
 const WAGE_MAX := 600.0
+## 房产：买了哪一套（0 = 没买）
+var house_floor := 0
+var house_unit := 0
+var house_price := 0
+
 var jobs_done := 0
 var chars_typed := 0
 var best_job := 0
@@ -65,6 +70,30 @@ func _process(delta: float) -> void:
 			push_cloud()
 
 
+## 买房：钱够就扣款记档，返回是否成交
+func buy_house(floor_no: int, unit_no: int, price: int) -> bool:
+	if house_floor > 0 or price <= 0 or money < price:
+		return false
+	money -= price
+	house_floor = floor_no
+	house_unit = unit_no
+	house_price = price
+	_dirty = true
+	save_profile()
+	_queue_push()
+	return true
+
+
+func has_house() -> bool:
+	return house_floor > 0
+
+
+func house_text() -> String:
+	if house_floor <= 0:
+		return "还没买房"
+	return "云栖里 %dF · %d0%d" % [house_floor, house_floor, house_unit]
+
+
 ## 记下当前站位（只记站得稳的地方）
 func note_last(pos: Vector3, yaw: float, zone: String) -> void:
 	last_pos = pos
@@ -81,6 +110,9 @@ func reload() -> void:
 	jobs_done = 0
 	chars_typed = 0
 	best_job = 0
+	house_floor = 0
+	house_unit = 0
+	house_price = 0
 	wage_pool = 0.0
 	_wage_timer = 0.0
 	last_pos = Vector3.ZERO
@@ -107,6 +139,9 @@ func load_profile() -> void:
 	chars_typed = maxi(int(cfg.get_value("work", "chars_typed", chars_typed)), 0)
 	best_job = maxi(int(cfg.get_value("work", "best_job", best_job)), 0)
 	wage_pool = maxf(float(cfg.get_value("work", "wage_pool", wage_pool)), 0.0)
+	house_floor = maxi(int(cfg.get_value("home", "floor", 0)), 0)
+	house_unit = maxi(int(cfg.get_value("home", "unit", 0)), 0)
+	house_price = maxi(int(cfg.get_value("home", "price", 0)), 0)
 	has_last = bool(cfg.get_value("last", "valid", false))
 	last_pos = cfg.get_value("last", "pos", Vector3.ZERO)
 	last_yaw = float(cfg.get_value("last", "yaw", 0.0))
@@ -123,6 +158,9 @@ func save_profile() -> void:
 	cfg.set_value("work", "chars_typed", chars_typed)
 	cfg.set_value("work", "best_job", best_job)
 	cfg.set_value("work", "wage_pool", snappedf(wage_pool, 0.01))
+	cfg.set_value("home", "floor", house_floor)
+	cfg.set_value("home", "unit", house_unit)
+	cfg.set_value("home", "price", house_price)
 	cfg.set_value("last", "valid", has_last)
 	if has_last:
 		cfg.set_value("last", "pos", last_pos)
@@ -151,6 +189,11 @@ func to_dict() -> Dictionary:
 		"chars_typed": chars_typed,
 		"best_job": best_job,
 		"wage_pool": snappedf(wage_pool, 0.01),
+		"house": {
+			"floor": house_floor,
+			"unit": house_unit,
+			"price": house_price,
+		},
 		"last": {
 			"valid": has_last,
 			"x": last_pos.x, "y": last_pos.y, "z": last_pos.z,
@@ -169,6 +212,10 @@ func apply_dict(data: Dictionary) -> void:
 	chars_typed = maxi(int(data.get("chars_typed", 0)), 0)
 	best_job = maxi(int(data.get("best_job", 0)), 0)
 	wage_pool = maxf(float(data.get("wage_pool", 0.0)), 0.0)
+	var home_data: Dictionary = data.get("house", {}) if data.get("house") is Dictionary else {}
+	house_floor = maxi(int(home_data.get("floor", 0)), 0)
+	house_unit = maxi(int(home_data.get("unit", 0)), 0)
+	house_price = maxi(int(home_data.get("price", 0)), 0)
 	var last: Dictionary = data.get("last", {}) if data.get("last") is Dictionary else {}
 	has_last = bool(last.get("valid", false))
 	last_pos = Vector3(float(last.get("x", 0.0)), float(last.get("y", 0.0)), float(last.get("z", 0.0)))

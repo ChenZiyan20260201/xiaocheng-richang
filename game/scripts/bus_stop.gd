@@ -14,8 +14,9 @@ var _live_panel: MeshInstance3D
 var _body: StaticBody3D
 
 
-func setup(name_text: String, code: String, names: Array[String], index: int) -> void:
+func setup(name_text: String, code: String, names: Array[String], index: int, line := "3 路 · 环城线") -> void:
 	stop_name = name_text
+	line_text = line
 	stop_code = code
 	stop_names = names
 	current_index = index

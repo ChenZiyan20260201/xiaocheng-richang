@@ -48,6 +48,8 @@ static func m(key: String) -> Material:
 			mat = Geo.mat("b_white", Color(0.93, 0.94, 0.95), 0.6)
 		"ceiling":
 			mat = Geo.mat("b_ceiling", Color(0.97, 0.97, 0.96), 0.98, 0.0, Color(1.0, 0.99, 0.96), 0.36)
+		"grass":
+			mat = Geo.mat("b_grass", Color(0.30, 0.42, 0.28), 1.0)
 		"leaf":
 			mat = Geo.mat("b_leaf", Color(0.20, 0.44, 0.24), 0.85)
 		"soil":

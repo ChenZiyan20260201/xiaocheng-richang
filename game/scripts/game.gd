@@ -114,6 +114,12 @@ func _stop_clear_zones() -> Array:
 			"center": info["platform"],
 			"half": Vector2(5.9, 2.6),
 		})
+	# 8 路的站台也不能长楼
+	var comm := BusRoute.new()
+	comm.build_custom(TransitSystem.COMMUNITY_CORNERS, TransitSystem.COMMUNITY_STOPS)
+	for info in comm.stops:
+		zones.append({"center": info["platform"], "half": Vector2(5.9, 2.6)})
+	comm.free()
 	preview.free()
 	# 地铁站旁的两栋新楼（家 / 公司）也整片留白
 	for fp in Neighborhood.FOOTPRINTS:
