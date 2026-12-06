@@ -7,6 +7,8 @@
 const enc = new TextEncoder();
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const NAME_RE = /^[\w\u4e00-\u9fa5]{3,16}$/;
+// 管理员：这个账号名天然带管理权限，不用在数据里另存角色
+const ADMIN_NAMES = ["chenziyan"];
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -83,7 +85,66 @@ async function newSession(env, name, key) {
   await env.USERS.put("sess:" + token, JSON.stringify({ name, key }), {
     expirationTtl: SESSION_TTL,
   });
+  // 顺便记一份「这个人的 token 列表」，封号时能立刻把他踢下线
+  let list = [];
+  try {
+    list = JSON.parse((await env.USERS.get("sessions:" + key)) || "[]");
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    list = [];
+  }
+  list = list.filter((t) => t !== token).slice(-29);
+  list.push(token);
+  await env.USERS.put("sessions:" + key, JSON.stringify(list));
   return token;
+}
+
+async function killSessions(env, key) {
+  let list = [];
+  try {
+    list = JSON.parse((await env.USERS.get("sessions:" + key)) || "[]");
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    list = [];
+  }
+  for (const t of list) await env.USERS.delete("sess:" + t);
+  await env.USERS.delete("sessions:" + key);
+  return list.length;
+}
+
+function isAdmin(rec) {
+  if (!rec) return false;
+  return rec.role === "admin" || ADMIN_NAMES.includes(String(rec.name || "").toLowerCase());
+}
+
+function banInfo(rec) {
+  const b = rec && rec.banned;
+  if (!b) return null;
+  if (typeof b !== "object") return { reason: "", at: "", by: "" };
+  return { reason: String(b.reason || ""), at: String(b.at || ""), by: String(b.by || "") };
+}
+
+function saveKey(name) {
+  return "save:user:" + String(name).toLowerCase();
+}
+
+async function loadUser(env, name) {
+  const raw = await env.USERS.get("user:" + String(name).toLowerCase());
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function writeAudit(env, admin, action, target, detail) {
+  const stamp = new Date().toISOString();
+  const key = "audit:" + stamp + ":" + randHex(3);
+  await env.USERS.put(
+    key,
+    JSON.stringify({ at: stamp, admin, action, target, detail: detail || "" }),
+  );
 }
 
 // 从 Authorization: Bearer <token> 取当前会话，取不到返回 {token:"", sess:null}
@@ -120,6 +181,7 @@ async function handleApi(request, env, url) {
     const salt = randHex(16);
     const hash = await pbkdf2(password, salt);
     const rec = { name, salt, hash, created_at: new Date().toISOString() };
+    if (ADMIN_NAMES.includes(name.toLowerCase())) rec.role = "admin";
     await env.USERS.put(key, JSON.stringify(rec));
     const token = await newSession(env, name, key);
     return json({ ok: true, name, token });
@@ -148,8 +210,14 @@ async function handleApi(request, env, url) {
     const hash = await pbkdf2(password, rec.salt);
     if (!same(hash, rec.hash)) return json({ ok: false, error: "密码不正确" }, 401);
 
+    const ban = banInfo(rec);
+    if (ban) {
+      const why = ban.reason ? "：" + ban.reason : "";
+      return json({ ok: false, error: "这个账号已被封禁" + why, banned: true }, 403);
+    }
+
     const token = await newSession(env, rec.name, key);
-    return json({ ok: true, name: rec.name, token });
+    return json({ ok: true, name: rec.name, token, admin: isAdmin(rec) });
   }
 
   if (path === "/api/me" && request.method === "GET") {
@@ -164,13 +232,33 @@ async function handleApi(request, env, url) {
     } catch {
       return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
     }
-    return json({ ok: true, name: sess.name });
+    const rec = await loadUser(env, sess.name);
+    return json({
+      ok: true,
+      name: sess.name,
+      admin: isAdmin(rec),
+      banned: banInfo(rec),
+    });
   }
 
   if (path === "/api/logout" && request.method === "POST") {
     const auth = request.headers.get("authorization") || "";
     const token = auth.replace(/^Bearer\s+/i, "").trim();
-    if (token) await env.USERS.delete("sess:" + token);
+    if (token) {
+      const raw = await env.USERS.get("sess:" + token);
+      await env.USERS.delete("sess:" + token);
+      if (raw) {
+        try {
+          const s = JSON.parse(raw);
+          const key = "sessions:" + s.key;
+          let list = JSON.parse((await env.USERS.get(key)) || "[]");
+          if (Array.isArray(list)) {
+            list = list.filter((t) => t !== token);
+            await env.USERS.put(key, JSON.stringify(list));
+          }
+        } catch {}
+      }
+    }
     return json({ ok: true });
   }
 
@@ -179,6 +267,10 @@ async function handleApi(request, env, url) {
   if (path === "/api/save" && (request.method === "GET" || request.method === "PUT" || request.method === "POST")) {
     const { sess } = await readSession(env, request);
     if (!sess) return json({ ok: false, error: "登录已过期，请重新登录" }, 401);
+    const owner = await loadUser(env, sess.name);
+    if (owner && banInfo(owner)) {
+      return json({ ok: false, error: "这个账号已被封禁，不能再读写进度", banned: true }, 403);
+    }
     const key = "save:" + sess.key;
 
     if (request.method === "GET") {
@@ -205,6 +297,211 @@ async function handleApi(request, env, url) {
     if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大" }, 413);
     await env.USERS.put(key, packed);
     return json({ ok: true, updated_at: String(body.updated_at || ""), bytes: packed.length });
+  }
+
+  // ---- 管理员接口：只认管理员账号的会话，普通账号一律 403
+  if (path.startsWith("/api/admin/")) {
+    const { sess } = await readSession(env, request);
+    if (!sess) return json({ ok: false, error: "请先登录管理员账号" }, 401);
+    const adminRec = await loadUser(env, sess.name);
+    if (!isAdmin(adminRec)) return json({ ok: false, error: "这个账号没有管理权限" }, 403);
+    const adminName = adminRec.name;
+
+    const collectUsers = async () => {
+      const rows = [];
+      let cursor = undefined;
+      for (let page = 0; page < 10; page += 1) {
+        const listed = await env.USERS.list({ prefix: "user:", limit: 200, cursor });
+        for (const k of listed.keys) {
+          const recRaw = await env.USERS.get(k.name);
+          if (!recRaw) continue;
+          let rec;
+          try {
+            rec = JSON.parse(recRaw);
+          } catch {
+            continue;
+          }
+          const saveRaw = await env.USERS.get("save:" + k.name);  // k.name 已是 user:xxx
+          let save = null;
+          if (saveRaw) {
+            try {
+              save = JSON.parse(saveRaw);
+            } catch {
+              save = null;
+            }
+          }
+          rows.push({ rec, save, bytes: saveRaw ? saveRaw.length : 0 });
+        }
+        cursor = listed.cursor;
+        if (!cursor) break;
+      }
+      return rows;
+    };
+
+    const rowView = (row) => {
+      const d = (row.save && row.save.data) || {};
+      const last = d.last && typeof d.last === "object" ? d.last : {};
+      return {
+        name: row.rec.name,
+        created_at: row.rec.created_at || "",
+        admin: isAdmin(row.rec),
+        banned: banInfo(row.rec),
+        updated_at: (row.save && row.save.updated_at) || "",
+        version: (row.save && row.save.version) || "",
+        bytes: row.bytes,
+        money: Number(d.money || 0),
+        earned_total: Number(d.earned_total || 0),
+        jobs_done: Number(d.jobs_done || 0),
+        chars_typed: Number(d.chars_typed || 0),
+        best_job: Number(d.best_job || 0),
+        zone: String(last.zone || ""),
+      };
+    };
+
+    if (path === "/api/admin/overview" && request.method === "GET") {
+      const rows = await collectUsers();
+      const views = rows.map(rowView);
+      const weekAgo = Date.now() - 7 * 86400000;
+      return json({
+        ok: true,
+        admin: adminName,
+        users: views.length,
+        banned: views.filter((v) => v.banned).length,
+        with_save: views.filter((v) => v.bytes > 0).length,
+        money_total: views.reduce((a, v) => a + v.money, 0),
+        jobs_total: views.reduce((a, v) => a + v.jobs_done, 0),
+        active_7d: views.filter((v) => v.updated_at && Date.parse(v.updated_at) > weekAgo).length,
+      });
+    }
+
+    if (path === "/api/admin/users" && request.method === "GET") {
+      const q = String(url.searchParams.get("q") || "").trim().toLowerCase();
+      const rows = await collectUsers();
+      let views = rows.map(rowView);
+      if (q) {
+        views = views.filter(
+          (v) => v.name.toLowerCase().includes(q) || v.zone.toLowerCase().includes(q),
+        );
+      }
+      views.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      return json({ ok: true, total: views.length, users: views });
+    }
+
+    if (path === "/api/admin/user" && request.method === "GET") {
+      const name = String(url.searchParams.get("name") || "").trim();
+      const rec = await loadUser(env, name);
+      if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
+      const saveRaw = await env.USERS.get(saveKey(name));
+      let save = null;
+      if (saveRaw) {
+        try {
+          save = JSON.parse(saveRaw);
+        } catch {
+          save = null;
+        }
+      }
+      return json({
+        ok: true,
+        user: {
+          name: rec.name,
+          created_at: rec.created_at || "",
+          admin: isAdmin(rec),
+          banned: banInfo(rec),
+        },
+        save,
+        bytes: saveRaw ? saveRaw.length : 0,
+      });
+    }
+
+    if (path === "/api/admin/save" && request.method === "POST") {
+      const body = await readBody(request);
+      const name = String(body.name || "").trim();
+      const data = body.data;
+      if (!name || !data || typeof data !== "object" || Array.isArray(data)) {
+        return json({ ok: false, error: "要指定账号和一份对象形式的存档" }, 400);
+      }
+      const rec = await loadUser(env, name);
+      if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
+      const now = new Date().toISOString();
+      const packed = JSON.stringify({
+        name: rec.name,
+        updated_at: now,
+        version: String(body.version || "admin"),
+        data,
+      });
+      if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大（上限 256KB）" }, 413);
+      await env.USERS.put(saveKey(name), packed);
+      await writeAudit(env, adminName, "save", rec.name, "改存档 · " + packed.length + " 字节");
+      return json({ ok: true, name: rec.name, updated_at: now, bytes: packed.length });
+    }
+
+    if (path === "/api/admin/ban" && request.method === "POST") {
+      const body = await readBody(request);
+      const name = String(body.name || "").trim();
+      const wantBan = !!body.banned;
+      const reason = String(body.reason || "").slice(0, 120);
+      const rec = await loadUser(env, name);
+      if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
+      if (isAdmin(rec)) return json({ ok: false, error: "不能封禁管理员账号" }, 400);
+      const now = new Date().toISOString();
+      if (wantBan) {
+        rec.banned = { reason, at: now, by: adminName };
+      } else {
+        rec.banned = null;
+      }
+      await env.USERS.put("user:" + name.toLowerCase(), JSON.stringify(rec));
+      let kicked = 0;
+      if (wantBan) kicked = await killSessions(env, "user:" + name.toLowerCase());
+      await writeAudit(
+        env,
+        adminName,
+        wantBan ? "ban" : "unban",
+        rec.name,
+        (wantBan ? "封禁：" + (reason || "未写原因") : "解封") + (kicked ? " · 踢下线 " + kicked + " 个会话" : ""),
+      );
+      return json({ ok: true, name: rec.name, banned: banInfo(rec), kicked });
+    }
+
+    if (path === "/api/admin/reset" && request.method === "POST") {
+      const body = await readBody(request);
+      const name = String(body.name || "").trim();
+      const rec = await loadUser(env, name);
+      if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
+      await env.USERS.delete(saveKey(name));
+      await writeAudit(env, adminName, "reset", rec.name, "清空云端进度");
+      return json({ ok: true, name: rec.name });
+    }
+
+    if (path === "/api/admin/delete" && request.method === "POST") {
+      const body = await readBody(request);
+      const name = String(body.name || "").trim();
+      const rec = await loadUser(env, name);
+      if (!rec) return json({ ok: false, error: "没有这个账号" }, 404);
+      if (isAdmin(rec)) return json({ ok: false, error: "不能删除管理员账号" }, 400);
+      const key = "user:" + name.toLowerCase();
+      await killSessions(env, key);
+      await env.USERS.delete(saveKey(name));
+      await env.USERS.delete(key);
+      await writeAudit(env, adminName, "delete", rec.name, "删除账号与存档");
+      return json({ ok: true, name: rec.name });
+    }
+
+    if (path === "/api/admin/audit" && request.method === "GET") {
+      const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "40", 10) || 40, 1), 200);
+      const listed = await env.USERS.list({ prefix: "audit:", limit: 1000 });
+      const items = [];
+      for (const k of listed.keys) {
+        const raw = await env.USERS.get(k.name);
+        if (!raw) continue;
+        try {
+          items.push(JSON.parse(raw));
+        } catch {}
+      }
+      items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      return json({ ok: true, items: items.slice(0, limit) });
+    }
+
+    return json({ ok: false, error: "没有这个管理接口" }, 404);
   }
 
   // ---- 检查更新：直接读站点上的 changelog.json，保持单一来源

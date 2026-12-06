@@ -107,7 +107,25 @@
       msg("连不上服务器，检查一下网络", "err");
     } finally {
       submitEl.disabled = false;
+      verify();
     }
+  }
+
+  function setAdminLink(on) {
+    let a = document.getElementById("nav-admin");
+    if (!on) {
+      if (a) a.remove();
+      return;
+    }
+    if (a) return;
+    a = document.createElement("a");
+    a.id = "nav-admin";
+    a.href = "/admin.html";
+    a.textContent = "后台";
+    a.className = "nav-version";
+    a.style.color = "var(--teal)";
+    a.title = "管理账号、存档和封禁";
+    document.querySelector(".nav-links")?.appendChild(a);
   }
 
   async function verify() {
@@ -118,8 +136,11 @@
         cache: "no-store",
       });
       const data = await res.json();
-      if (!data.ok) write(null);
-      else if (data.name !== state.name) write({ ...state, name: data.name });
+      if (!data.ok) { write(null); setAdminLink(false); }
+      else {
+        setAdminLink(!!data.admin);
+        if (data.name !== state.name) write({ ...state, name: data.name });
+      }
     } catch {
       /* 断网时保持本地登录态 */
     }

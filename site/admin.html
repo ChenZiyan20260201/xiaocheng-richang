@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小城日常 · 后台</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<style>
+  body { background: radial-gradient(1200px 600px at 80% -10%, rgba(53,208,181,.12), transparent 60%), var(--bg); }
+  .adm { max-width: 1240px; margin: 0 auto; padding: 28px 20px 80px; }
+  .adm-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+  .adm-head h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
+  .adm-head .tag { font-size: 12px; color: var(--teal); border: 1px solid rgba(53,208,181,.4); border-radius: 999px; padding: 2px 10px; }
+  .adm-head .who { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 14px; }
+  .card { background: rgba(18,26,36,.9); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .login { max-width: 420px; margin: 8vh auto 0; }
+  .login h2 { margin: 0 0 6px; font-size: 20px; }
+  .login p { margin: 0 0 18px; color: var(--dim); font-size: 14px; }
+  .field { display: block; margin-bottom: 14px; }
+  .field span { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.04); color: var(--text); font-size: 15px; font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: 2px solid rgba(53,208,181,.45); outline-offset: 1px; }
+  .btn { border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--text);
+    padding: 10px 16px; border-radius: 12px; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .btn:hover { border-color: rgba(53,208,181,.5); }
+  .btn.primary { background: var(--teal); color: #04120f; border-color: var(--teal); font-weight: 600; }
+  .btn.ghost { background: transparent; }
+  .btn.danger { border-color: rgba(255,120,110,.45); color: #ffb0a8; }
+  .btn.danger:hover { background: rgba(255,110,100,.14); }
+  .btn[disabled] { opacity: .32; cursor: not-allowed; border-color: var(--line); }
+  .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+  .msg { font-size: 13px; min-height: 20px; margin-top: 10px; color: var(--amber); }
+  .msg.err { color: #ff9d94; }
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: rgba(18,26,36,.9); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+  .stat span { font-size: 12px; color: var(--dim); }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input { max-width: 260px; }
+  .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(18,26,36,.75); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 940px; }
+  th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+  th { font-size: 12px; color: var(--dim); font-weight: 500; background: rgba(255,255,255,.03); position: sticky; top: 0; }
+  tr:hover td { background: rgba(53,208,181,.05); }
+  td.name { font-weight: 600; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .pill.ok { color: #8fe6d2; border-color: rgba(53,208,181,.4); }
+  .pill.bad { color: #ffb0a8; border-color: rgba(255,120,110,.45); background: rgba(255,110,100,.1); }
+  .pill.adm { color: #ffe0a8; border-color: rgba(240,196,137,.45); }
+  .ops { display: flex; gap: 6px; }
+  .muted { color: var(--dim); }
+  .modal { position: fixed; inset: 0; background: rgba(4,8,12,.72); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .modal.on { display: flex; }
+  .modal .card { width: min(720px, 100%); max-height: 86vh; overflow: auto; }
+  .modal h3 { margin: 0 0 4px; font-size: 19px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  pre.json { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12.5px; max-height: 220px; overflow: auto; }
+  .audit li { font-size: 13px; color: var(--dim); padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,.06); list-style: none; }
+  .audit { padding: 0; margin: 0; max-height: 320px; overflow: auto; }
+  .audit b { color: var(--text); font-weight: 500; }
+  @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="adm">
+  <div class="adm-head">
+    <span class="brand-mark" style="display:inline-flex;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#35d0b5,#1c8474);color:#04120f;align-items:center;justify-content:center;font-weight:700">城</span>
+    <h1>小城日常 · 后台</h1>
+    <span class="tag">管理员</span>
+    <div class="who" id="who" style="display:none">
+      <span id="who-name">—</span>
+      <button class="btn ghost sm" id="logout" type="button">退出</button>
+    </div>
+  </div>
+
+  <section id="login-box" class="card login">
+    <h2>管理员登录</h2>
+    <p>用 ChenZiyan 账号登录。普通账号进来会提示没有权限。</p>
+    <label class="field"><span>账号</span><input type="text" id="login-name" value="ChenZiyan" autocomplete="username"></label>
+    <label class="field"><span>密码</span><input type="password" id="login-pass" autocomplete="current-password"></label>
+    <button class="btn primary" id="login-btn" type="button" style="width:100%">登录</button>
+    <div class="msg" id="login-msg"></div>
+  </section>
+
+  <section id="panel" style="display:none">
+    <div class="stats">
+      <div class="stat"><b id="s-users">—</b><span>注册账号</span></div>
+      <div class="stat"><b id="s-banned">—</b><span>封禁中</span></div>
+      <div class="stat"><b id="s-saves">—</b><span>有云存档</span></div>
+      <div class="stat"><b id="s-money">—</b><span>城里总资产</span></div>
+      <div class="stat"><b id="s-active">—</b><span>7 日内有存档</span></div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="搜账号或位置，回车">
+      <button class="btn" id="refresh" type="button">刷新</button>
+      <button class="btn ghost" id="show-audit" type="button">操作记录</button>
+      <span class="muted" id="count" style="font-size:13px"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>账号</th><th>状态</th><th>钱</th><th>累计赚取</th><th>单数</th>
+            <th>最近存档</th><th>最后位置</th><th>存档大小</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="card" id="audit-card" style="margin-top:18px; display:none">
+      <h3 style="margin:0 0 10px; font-size:17px">操作记录</h3>
+      <ul class="audit" id="audit-list"></ul>
+    </div>
+  </section>
+</div>
+
+<!-- 详情 / 改数据 -->
+<div class="modal" id="detail-modal">
+  <div class="card">
+    <h3 id="d-title">账号</h3>
+    <p class="muted" id="d-sub" style="margin:0 0 14px; font-size:13px"></p>
+    <div class="grid2">
+      <label class="field"><span>钱</span><input type="text" id="d-money"></label>
+      <label class="field"><span>累计赚取</span><input type="text" id="d-earned"></label>
+      <label class="field"><span>完成单数</span><input type="text" id="d-jobs"></label>
+      <label class="field"><span>累计字数</span><input type="text" id="d-chars"></label>
+      <label class="field"><span>最高单笔</span><input type="text" id="d-best"></label>
+      <label class="field"><span>最后位置（区域名）</span><input type="text" id="d-zone"></label>
+    </div>
+    <p class="muted" style="font-size:13px; margin:4px 0 6px">原始存档</p>
+    <pre class="json" id="d-json">—</pre>
+    <div class="msg" id="d-msg"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:14px">
+      <button class="btn ghost" type="button" data-close="detail-modal">关闭</button>
+      <button class="btn primary" id="d-save" type="button">保存数据</button>
+    </div>
+  </div>
+</div>
+
+<!-- 封禁 -->
+<div class="modal" id="ban-modal">
+  <div class="card" style="width:min(480px,100%)">
+    <h3 id="b-title">封禁账号</h3>
+    <p class="muted" id="b-sub" style="margin:0 0 14px; font-size:13px"></p>
+    <label class="field"><span>原因（玩家登录时会看到）</span><input type="text" id="b-reason" maxlength="120" placeholder="例如：刷数据 / 辱骂其他玩家"></label>
+    <div class="msg" id="b-msg"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:10px">
+      <button class="btn ghost" type="button" data-close="ban-modal">取消</button>
+      <button class="btn danger" id="b-do" type="button">确认封禁</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN_KEY = "xcrc_admin_token";
+let token = localStorage.getItem(TOKEN_KEY) || "";
+let rows = [];
+let current = null;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString("zh-CN");
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const timeText = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+async function api(path, options = {}) {
+  const headers = Object.assign({}, options.headers || {});
+  if (token) headers.authorization = "Bearer " + token;
+  if (options.body) headers["content-type"] = "application/json";
+  const res = await fetch(path, Object.assign({}, options, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch { data = { ok: false, error: "服务返回异常（" + res.status + "）" }; }
+  if (res.status === 401 && path !== "/api/login") {
+    setLoggedOut("登录已过期，请重新登录");
+  }
+  return data;
+}
+
+function setLoggedIn(name) {
+  $("login-box").style.display = "none";
+  $("panel").style.display = "";
+  $("who").style.display = "flex";
+  $("who-name").textContent = name;
+}
+
+function setLoggedOut(msg) {
+  token = "";
+  localStorage.removeItem(TOKEN_KEY);
+  $("panel").style.display = "none";
+  $("who").style.display = "none";
+  $("login-box").style.display = "";
+  if (msg) { $("login-msg").textContent = msg; $("login-msg").className = "msg err"; }
+}
+
+async function login() {
+  const name = $("login-name").value.trim();
+  const pass = $("login-pass").value;
+  if (!name || !pass) { $("login-msg").textContent = "账号和密码都要填"; $("login-msg").className = "msg err"; return; }
+  $("login-btn").disabled = true;
+  const out = await api("/api/login", { method: "POST", body: JSON.stringify({ name, password: pass }) });
+  $("login-btn").disabled = false;
+  if (!out.ok) { $("login-msg").textContent = out.error || "登录失败"; $("login-msg").className = "msg err"; return; }
+  token = out.token;
+  localStorage.setItem(TOKEN_KEY, token);
+  const me = await api("/api/admin/overview");
+  if (!me.ok) { setLoggedOut(me.error || "这个账号没有管理权限"); return; }
+  $("login-msg").textContent = "";
+  setLoggedIn(me.admin || out.name);
+  renderOverview(me);
+  await loadUsers();
+}
+
+function renderOverview(s) {
+  $("s-users").textContent = fmt(s.users);
+  $("s-banned").textContent = fmt(s.banned);
+  $("s-saves").textContent = fmt(s.with_save);
+  $("s-money").textContent = "¥" + fmt(s.money_total);
+  $("s-active").textContent = fmt(s.active_7d);
+}
+
+async function loadUsers() {
+  const q = $("q").value.trim();
+  const out = await api("/api/admin/users" + (q ? "?q=" + encodeURIComponent(q) : ""));
+  if (!out.ok) { $("count").textContent = out.error || "读取失败"; return; }
+  rows = out.users || [];
+  $("count").textContent = `共 ${out.total} 个账号` + (q ? `（筛选：${q}）` : "");
+  const body = $("rows");
+  body.innerHTML = "";
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="9" class="muted" style="padding:26px;text-align:center">没有匹配的账号</td></tr>';
+    return;
+  }
+  for (const u of rows) {
+    const tr = document.createElement("tr");
+    const state = u.banned
+      ? `<span class="pill bad" title="${esc(u.banned.reason || "")}">已封禁</span>`
+      : '<span class="pill ok">正常</span>';
+    const adminTag = u.admin ? ' <span class="pill adm">管理员</span>' : "";
+    tr.innerHTML = `
+      <td class="name">${esc(u.name)}${adminTag}</td>
+      <td>${state}</td>
+      <td>¥${fmt(u.money)}</td>
+      <td>¥${fmt(u.earned_total)}</td>
+      <td>${fmt(u.jobs_done)}</td>
+      <td class="muted">${u.bytes ? timeText(u.updated_at) : "还没存过"}</td>
+      <td class="muted">${esc(u.zone || "—")}</td>
+      <td class="muted">${u.bytes ? (u.bytes / 1024).toFixed(1) + " KB" : "—"}</td>
+      <td><div class="ops">
+        <button class="btn sm" data-act="detail" data-name="${esc(u.name)}">查看</button>
+        <button class="btn sm ${u.banned ? "" : "danger"}" data-act="ban" data-name="${esc(u.name)}" ${u.admin ? "disabled title=管理员不能封" : ""}>${u.banned ? "解封" : "封禁"}</button>
+        <button class="btn sm ghost" data-act="reset" data-name="${esc(u.name)}" ${u.admin ? "disabled title=管理员进度别乱清" : ""}>清进度</button>
+      </div></td>`;
+    body.appendChild(tr);
+  }
+}
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (btn) {
+    const name = btn.dataset.name;
+    const u = rows.find((r) => r.name === name);
+    if (btn.dataset.act === "detail") openDetail(name);
+    if (btn.dataset.act === "ban") openBan(u);
+    if (btn.dataset.act === "reset") {
+      if (!confirm(`把 ${name} 的云端进度清空？账号还在，进度归零。`)) return;
+      const out = await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ name }) });
+      alert(out.ok ? "已清空" : out.error);
+      await refreshAll();
+    }
+    return;
+  }
+  const closer = e.target.closest("[data-close]");
+  if (closer) $(closer.dataset.close).classList.remove("on");
+});
+
+async function openDetail(name) {
+  const out = await api("/api/admin/user?name=" + encodeURIComponent(name));
+  if (!out.ok) { alert(out.error); return; }
+  current = { name, save: out.save };
+  const u = out.user;
+  const data = (out.save && out.save.data) || {};
+  $("d-title").textContent = u.name + (u.admin ? "（管理员）" : "");
+  $("d-sub").textContent = `注册 ${timeText(u.created_at)} · 存档 ${out.bytes ? (out.bytes / 1024).toFixed(1) + " KB" : "无"} · ${u.banned ? "已封禁：" + (u.banned.reason || "未写原因") : "正常"}`;
+  $("d-money").value = data.money ?? 0;
+  $("d-earned").value = data.earned_total ?? 0;
+  $("d-jobs").value = data.jobs_done ?? 0;
+  $("d-chars").value = data.chars_typed ?? 0;
+  $("d-best").value = data.best_job ?? 0;
+  $("d-zone").value = (data.last && data.last.zone) || "";
+  $("d-json").textContent = JSON.stringify(data, null, 2);
+  $("d-msg").textContent = "";
+  $("detail-modal").classList.add("on");
+}
+
+async function saveDetail() {
+  if (!current) return;
+  const base = Object.assign({}, (current.save && current.save.data) || {});
+  base.money = Math.max(0, Math.round(Number($("d-money").value) || 0));
+  base.earned_total = Math.max(0, Math.round(Number($("d-earned").value) || 0));
+  base.jobs_done = Math.max(0, Math.round(Number($("d-jobs").value) || 0));
+  base.chars_typed = Math.max(0, Math.round(Number($("d-chars").value) || 0));
+  base.best_job = Math.max(0, Math.round(Number($("d-best").value) || 0));
+  if (!base.last || typeof base.last !== "object") base.last = {};
+  base.last.zone = $("d-zone").value.trim();
+  $("d-save").disabled = true;
+  const out = await api("/api/admin/save", { method: "POST", body: JSON.stringify({ name: current.name, data: base, version: (current.save && current.save.version) || "admin" }) });
+  $("d-save").disabled = false;
+  if (!out.ok) { $("d-msg").textContent = out.error || "保存失败"; $("d-msg").className = "msg err"; return; }
+  $("d-msg").textContent = "已保存到云端（" + (out.bytes / 1024).toFixed(1) + " KB）";
+  $("d-msg").className = "msg";
+  await refreshAll();
+}
+
+function openBan(u) {
+  if (!u) return;
+  if (u.admin) { alert("管理员账号不能封"); return; }
+  $("b-title").textContent = u.banned ? "解除封禁" : "封禁账号";
+  $("b-sub").textContent = u.banned
+    ? `${u.name} 现在被封着（${u.banned.reason || "未写原因"}）。解封后能立刻重新登录。`
+    : `${u.name} 会被踢下线，之后登录和读写云存档都会被拒绝。`;
+  $("b-reason").value = u.banned ? "" : "";
+  $("b-msg").textContent = "";
+  $("b-do").textContent = u.banned ? "确认解封" : "确认封禁";
+  $("b-do").dataset.name = u.name;
+  $("b-do").dataset.banned = u.banned ? "0" : "1";
+  $("ban-modal").classList.add("on");
+}
+
+async function doBan() {
+  const name = $("b-do").dataset.name;
+  const banned = $("b-do").dataset.banned === "1";
+  const reason = $("b-reason").value.trim();
+  if (banned && !reason) { $("b-msg").textContent = "写个原因，玩家登录时能看到"; $("b-msg").className = "msg err"; return; }
+  $("b-do").disabled = true;
+  const out = await api("/api/admin/ban", { method: "POST", body: JSON.stringify({ name, banned, reason }) });
+  $("b-do").disabled = false;
+  if (!out.ok) { $("b-msg").textContent = out.error || "操作失败"; $("b-msg").className = "msg err"; return; }
+  $("ban-modal").classList.remove("on");
+  await refreshAll();
+}
+
+async function loadAudit() {
+  const out = await api("/api/admin/audit?limit=40");
+  const list = $("audit-list");
+  list.innerHTML = "";
+  if (!out.ok) { list.innerHTML = `<li>${esc(out.error || "读取失败")}</li>`; return; }
+  if (!out.items.length) { list.innerHTML = '<li class="muted">还没有操作记录</li>'; return; }
+  for (const it of out.items) {
+    const li = document.createElement("li");
+    li.innerHTML = `<b>${esc(it.admin)}</b> ${esc(it.action)} ${esc(it.target)} <span class="muted">· ${esc(it.detail)} · ${timeText(it.at)}</span>`;
+    list.appendChild(li);
+  }
+}
+
+async function refreshAll() {
+  const me = await api("/api/admin/overview");
+  if (me.ok) renderOverview(me);
+  await loadUsers();
+}
+
+$("login-btn").addEventListener("click", login);
+$("login-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+$("logout").addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" });
+  setLoggedOut("已退出");
+});
+$("refresh").addEventListener("click", refreshAll);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") loadUsers(); });
+$("show-audit").addEventListener("click", async () => {
+  const card = $("audit-card");
+  card.style.display = card.style.display === "none" ? "" : "none";
+  if (card.style.display === "") await loadAudit();
+});
+$("d-save").addEventListener("click", saveDetail);
+$("b-do").addEventListener("click", doBan);
+
+(async function boot() {
+  if (!token) return;
+  const me = await api("/api/admin/overview");
+  if (!me.ok) { setLoggedOut(me.error || "请重新登录"); return; }
+  setLoggedIn(me.admin);
+  renderOverview(me);
+  await loadUsers();
+})();
+</script>
+</body>
+</html>
