@@ -18,7 +18,7 @@ const ADMIN_NAMES = ["chenziyan"];
 //   insider:use:<iso>:<r>  -> {at, code, ok, ua, ip}
 // 内测包放在站内 /_insider/<版本>/ 下，Worker 一律拦一道，没码的拿不到文件
 const INSIDER_PREFIX = "/_insider/";
-const INSIDER_TTL = 60 * 60 * 24 * 60;
+const INSIDER_TTL = 60 * 60 * 24 * 14;   // 一周一码，凭证最多留两周
 const INSIDER_COOKIE = "xc_it";
 const WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
@@ -188,8 +188,9 @@ async function insiderAuth(env, request, url) {
     return null;
   }
   const cfg = await insiderCfg(env);
-  // 码被换掉或通道关掉，旧 token 一律作废
+  // 码被换掉、通道关掉、码过期，旧 token 一律作废
   if (!cfg || !cfg.active) return null;
+  if (cfg.expires_at && Date.parse(cfg.expires_at) < Date.now()) return null;
   if (normCode(rec.code) !== normCode(cfg.code)) return null;
   return { token: tok, rec, cfg };
 }
@@ -204,7 +205,7 @@ function publicBuild(build, token) {
       file: String(item.file || ""),
       size: Number(item.size || 0),
       ext: String(item.ext || "7z"),
-      url: INSIDER_PREFIX + String(build.version || "").replace(/^v/, "v") + "/" + String(item.file || "") + "?t=" + token,
+      url: INSIDER_PREFIX + "v" + String((build && build.version) || "").replace(/^v/, "") + "/" + String(item.file || "") + "?t=" + token,
     };
   }
   return {

@@ -3,7 +3,7 @@
 
 用法：
     export CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=...
-    python3 tools/rotate_insider.py --rotate --note "v2.4.8" --days 30
+    python3 tools/rotate_insider.py --rotate --note "v2.4.8"          # 默认 7 天：一周一码
     python3 tools/rotate_insider.py --off
     python3 tools/rotate_insider.py --on
     python3 tools/rotate_insider.py --show
@@ -74,7 +74,7 @@ def main() -> None:
     parser.add_argument("--off", action="store_true", help="关通道，旧凭证立刻失效")
     parser.add_argument("--show", action="store_true", help="只看当前配置")
     parser.add_argument("--note", default="", help="这版备注")
-    parser.add_argument("--days", type=int, default=30, help="码有效期（天）")
+    parser.add_argument("--days", type=int, default=7, help="码有效期（天），一周一码就填 7")
     parser.add_argument("--weekday", type=int, default=6, help="出包星期 0=周日")
     parser.add_argument("--hour", type=int, default=20, help="出包时刻")
     args = parser.parse_args()
@@ -90,7 +90,7 @@ def main() -> None:
         cfg["rotated_at"] = now.isoformat(timespec="seconds").replace("+00:00", "Z")
         cfg["expires_at"] = (now + timedelta(days=args.days)).isoformat(timespec="seconds").replace("+00:00", "Z")
         kv_put("insider:cfg", cfg)
-        print(f"新内测码 {cfg['code']}（{args.days} 天有效）")
+        print(f"新内测码 {cfg['code']}（{args.days} 天有效，到期或下次换码作废）")
         return
 
     if args.on:

@@ -80,7 +80,7 @@
     if (!data || !data.ok) return false;
     gate.classList.add("is-pass");
     form.hidden = true;
-    renderBuild(data.build, data.weekly, "凭证有效期到 " + (data.code_expires || "码换掉为止") + "。");
+    renderBuild(data.build, data.weekly, "本周码有效期到 " + (data.code_expires || "下次换码为止") + "。");
     return true;
   }
 
@@ -111,7 +111,7 @@
         setMsg("验证通过，正在读取内测包…", true);
         form.hidden = true;
         gate.classList.add("is-pass");
-        renderBuild(data.build, data.weekly, "凭证有效期到 " + (data.expires_at || "码换掉为止") + "。");
+        renderBuild(data.build, data.weekly, "本周码有效期到 " + (data.expires_at || "下次换码为止") + "。");
         if (history.replaceState) history.replaceState(null, "", "insider");
       } catch (err) {
         setMsg("连不上服务器，检查网络再试");
