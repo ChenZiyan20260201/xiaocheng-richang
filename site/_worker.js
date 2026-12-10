@@ -506,6 +506,21 @@ async function handleApi(request, env, url) {
   }
 
   // 内测 token 还活着吗（游戏启动时探一下）
+  // 退出内测：cookie 是 HttpOnly，只能由服务端来清
+  if (path === "/api/insider/logout" && request.method === "POST") {
+    const auth = await insiderAuth(env, request, url);
+    if (auth) await env.USERS.delete("insider:tok:" + auth.token);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "set-cookie": INSIDER_COOKIE + "=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure",
+        ...CORS,
+      },
+    });
+  }
+
   if (path === "/api/insider/ping" && request.method === "GET") {
     const auth = await insiderAuth(env, request, url);
     if (!auth) return json({ ok: false, insider: false, error: "内测权限已失效" }, 403);

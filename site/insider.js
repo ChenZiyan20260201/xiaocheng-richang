@@ -123,7 +123,9 @@
   const out = $("build-out");
   out &&
     out.addEventListener("click", async () => {
-      document.cookie = "xc_it=; path=/; max-age=0";
+      try {
+        await fetch("/api/insider/logout", { method: "POST", credentials: "same-origin" });
+      } catch {}
       buildBox.hidden = true;
       form.hidden = false;
       gate.classList.remove("is-pass");
