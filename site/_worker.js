@@ -10,6 +10,18 @@ const NAME_RE = /^[\w\u4e00-\u9fa5]{3,16}$/;
 // 管理员：这个账号名天然带管理权限，不用在数据里另存角色
 const ADMIN_NAMES = ["chenziyan"];
 
+// ---- 内测通道 ----
+// KV：
+//   insider:cfg            -> {code, note, active, weekly:{weekday,hour}, rotated_at, expires_at}
+//   insider:tok:<token>    -> {at, code, ua}   （60 天）
+//   insider:ver            -> {version, date, notes, files:{windows:{file,size},android:{...}}, built_at}
+//   insider:use:<iso>:<r>  -> {at, code, ok, ua, ip}
+// 内测包放在站内 /_insider/<版本>/ 下，Worker 一律拦一道，没码的拿不到文件
+const INSIDER_PREFIX = "/_insider/";
+const INSIDER_TTL = 60 * 60 * 24 * 60;
+const INSIDER_COOKIE = "xc_it";
+const WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, authorization",
@@ -110,6 +122,110 @@ async function killSessions(env, key) {
   for (const t of list) await env.USERS.delete("sess:" + t);
   await env.USERS.delete("sessions:" + key);
   return list.length;
+}
+
+function parseCookies(request) {
+  const raw = request.headers.get("cookie") || "";
+  const out = {};
+  for (const piece of raw.split(";")) {
+    const i = piece.indexOf("=");
+    if (i < 0) continue;
+    out[piece.slice(0, i).trim()] = decodeURIComponent(piece.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function normCode(s) {
+  return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+// 长得像 XC7F3K9QW2 这种，五位一段，好念也好抄
+function makeCode() {
+  const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const pick = (n) => {
+    const bytes = crypto.getRandomValues(new Uint8Array(n));
+    return [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
+  };
+  return "XC-" + pick(4) + "-" + pick(4);
+}
+
+function fmtCode(code) {
+  return String(code || "");
+}
+
+async function insiderCfg(env) {
+  const raw = await env.USERS.get("insider:cfg");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function insiderBuild(env) {
+  const raw = await env.USERS.get("insider:ver");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+// 从 ?t= / x-insider: / cookie 三个地方找 token
+async function insiderAuth(env, request, url) {
+  let tok = url.searchParams.get("t") || request.headers.get("x-insider") || "";
+  if (!tok) tok = parseCookies(request)[INSIDER_COOKIE] || "";
+  tok = String(tok).trim();
+  if (!tok || tok.length < 16) return null;
+  const raw = await env.USERS.get("insider:tok:" + tok);
+  if (!raw) return null;
+  let rec = null;
+  try {
+    rec = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const cfg = await insiderCfg(env);
+  // 码被换掉或通道关掉，旧 token 一律作废
+  if (!cfg || !cfg.active) return null;
+  if (normCode(rec.code) !== normCode(cfg.code)) return null;
+  return { token: tok, rec, cfg };
+}
+
+// 对内输出：文件地址带上 token，拿到地址的人才能下；不带 token 的裸地址会被 Worker 拦住
+function publicBuild(build, token) {
+  const files = {};
+  const src = (build && build.files) || {};
+  for (const platform of Object.keys(src)) {
+    const item = src[platform] || {};
+    files[platform] = {
+      file: String(item.file || ""),
+      size: Number(item.size || 0),
+      ext: String(item.ext || "7z"),
+      url: INSIDER_PREFIX + String(build.version || "").replace(/^v/, "v") + "/" + String(item.file || "") + "?t=" + token,
+    };
+  }
+  return {
+    version: String((build && build.version) || "").replace(/^v/, ""),
+    tag: String((build && build.version) || ""),
+    date: String((build && build.date) || ""),
+    notes: Array.isArray(build && build.notes) ? build.notes : [],
+    built_at: String((build && build.built_at) || ""),
+    files,
+  };
+}
+
+function insiderDenied() {
+  return new Response(
+    "<!doctype html><meta charset=\"utf-8\"><title>内测通道</title>" +
+      "<body style=\"background:#0b0f14;color:#e7edf5;font:16px/1.7 system-ui;padding:60px 24px;text-align:center\">" +
+      "<h1 style=\"font-size:22px\">这个文件在内测通道里</h1>" +
+      "<p style=\"color:#93a4b8\">要先在 <a href=\"/insider\" style=\"color:#4fd1c5\">xcrc.pages.dev/insider</a> 输入内测版本码，才能下载。</p>" +
+      "</body>",
+    { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+  );
 }
 
 function isAdmin(rec) {
@@ -312,6 +428,95 @@ async function handleApi(request, env, url) {
     if (packed.length > 256 * 1024) return json({ ok: false, error: "存档太大" }, 413);
     await env.USERS.put(key, packed);
     return json({ ok: true, updated_at: now, rev, bytes: packed.length });
+  }
+
+  // ---- 内测通道：输码换 token，之后拿 token 读内测版信息、下内测包
+  if (path === "/api/insider/redeem" && request.method === "POST") {
+    const body = await readBody(request);
+    const given = normCode(body.code);
+    const cfg = await insiderCfg(env);
+    const ua = String(request.headers.get("user-agent") || "").slice(0, 120);
+    const ip = String(request.headers.get("cf-connecting-ip") || "");
+    const logUse = async (ok, why) => {
+      const at = new Date().toISOString();
+      await env.USERS.put(
+        "insider:use:" + at + ":" + randHex(3),
+        JSON.stringify({ at, ok, why: why || "", ua, ip }),
+        { expirationTtl: 60 * 60 * 24 * 180 },
+      );
+    };
+    if (!given) {
+      await logUse(false, "空的");
+      return json({ ok: false, error: "请填内测版本码" }, 400);
+    }
+    if (!cfg || !cfg.active || !cfg.code) {
+      await logUse(false, "通道关闭");
+      return json({ ok: false, error: "内测通道现在关着，等下个内测版开放" }, 403);
+    }
+    if (cfg.expires_at && Date.now() > Date.parse(cfg.expires_at)) {
+      await logUse(false, "码过期");
+      return json({ ok: false, error: "这个内测码过期了，找作者要新的" }, 403);
+    }
+    if (normCode(given) !== normCode(cfg.code)) {
+      await logUse(false, "码不对");
+      return json({ ok: false, error: "内测版本码不对，检查一下大小写以外的字符" }, 403);
+    }
+    const token = randHex(24);
+    await env.USERS.put(
+      "insider:tok:" + token,
+      JSON.stringify({ at: new Date().toISOString(), code: cfg.code, ua }),
+      { expirationTtl: INSIDER_TTL },
+    );
+    await logUse(true, "");
+    const build = await insiderBuild(env);
+    const payload = {
+      ok: true,
+      token,
+      code: fmtCode(cfg.code),
+      expires_at: cfg.expires_at || "",
+      weekly: cfg.weekly || null,
+      build: build ? publicBuild(build, token) : null,
+    };
+    // 同时种 cookie：浏览器里点下载按钮就带上了，不用把 token 拼在地址上
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "set-cookie":
+          INSIDER_COOKIE + "=" + token + "; Path=/; Max-Age=" + INSIDER_TTL + "; SameSite=Lax; HttpOnly; Secure",
+        ...CORS,
+      },
+    });
+  }
+
+  // 内测版信息：没 token 一律 403，连版本号都不给
+  if (path === "/api/insider/latest" && request.method === "GET") {
+    const auth = await insiderAuth(env, request, url);
+    if (!auth) return json({ ok: false, error: "内测权限已失效，请重新输入版本码", insider: false }, 403);
+    const build = await insiderBuild(env);
+    if (!build) return json({ ok: true, empty: true, build: null, weekly: auth.cfg.weekly || null });
+    return json({
+      ok: true,
+      empty: false,
+      build: publicBuild(build, auth.token),
+      weekly: auth.cfg.weekly || null,
+      code_expires: auth.cfg.expires_at || "",
+    });
+  }
+
+  // 内测 token 还活着吗（游戏启动时探一下）
+  if (path === "/api/insider/ping" && request.method === "GET") {
+    const auth = await insiderAuth(env, request, url);
+    if (!auth) return json({ ok: false, insider: false, error: "内测权限已失效" }, 403);
+    const build = await insiderBuild(env);
+    return json({
+      ok: true,
+      insider: true,
+      version: build ? String(build.version || "") : "",
+      weekly: auth.cfg.weekly || null,
+      code_expires: auth.cfg.expires_at || "",
+    });
   }
 
   // ---- 管理员接口：只认管理员账号的会话，普通账号一律 403
@@ -524,6 +729,71 @@ async function handleApi(request, env, url) {
       return json({ ok: true, items: items.slice(0, limit) });
     }
 
+    if (path === "/api/admin/insider" && request.method === "GET") {
+      const cfg = (await insiderCfg(env)) || { code: "", active: false };
+      const build = await insiderBuild(env);
+      const listed = await env.USERS.list({ prefix: "insider:use:", limit: 200 });
+      const uses = [];
+      for (const k of listed.keys) {
+        const raw = await env.USERS.get(k.name);
+        if (!raw) continue;
+        try {
+          uses.push(JSON.parse(raw));
+        } catch {}
+      }
+      uses.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      return json({
+        ok: true,
+        code: cfg.code || "",
+        active: !!cfg.active,
+        note: cfg.note || "",
+        weekly: cfg.weekly || { weekday: 6, hour: 20 },
+        rotated_at: cfg.rotated_at || "",
+        expires_at: cfg.expires_at || "",
+        build: build || null,
+        uses: uses.slice(0, 60),
+        ok_count: uses.filter((u) => u.ok).length,
+      });
+    }
+
+    if (path === "/api/admin/insider" && request.method === "POST") {
+      const body = await readBody(request);
+      const action = String(body.action || "");
+      const cfg = (await insiderCfg(env)) || { code: "", active: false, weekly: { weekday: 6, hour: 20 } };
+      if (action === "rotate") {
+        cfg.code = makeCode();
+        cfg.active = true;
+        cfg.note = String(body.note || "").slice(0, 60);
+        cfg.rotated_at = new Date().toISOString();
+        const days = Math.max(1, Math.min(180, parseInt(body.days, 10) || 30));
+        cfg.expires_at = new Date(Date.now() + days * 86400000).toISOString();
+        await env.USERS.put("insider:cfg", JSON.stringify(cfg));
+        await writeAudit(env, adminName, "insider", "code", "换内测码 " + cfg.code + "（" + days + " 天）");
+        return json({ ok: true, code: cfg.code, active: true, expires_at: cfg.expires_at });
+      }
+      if (action === "toggle") {
+        cfg.active = !!body.active;
+        if (!cfg.code) cfg.code = makeCode();
+        await env.USERS.put("insider:cfg", JSON.stringify(cfg));
+        await writeAudit(env, adminName, "insider", "gate", cfg.active ? "开内测通道" : "关内测通道");
+        return json({ ok: true, active: cfg.active, code: cfg.code });
+      }
+      if (action === "weekly") {
+        const weekday = Math.max(0, Math.min(6, parseInt(body.weekday, 10)));
+        const hour = Math.max(0, Math.min(23, parseInt(body.hour, 10)));
+        cfg.weekly = { weekday, hour };
+        if (!cfg.code) {
+          cfg.code = makeCode();
+          cfg.active = true;
+          cfg.rotated_at = new Date().toISOString();
+        }
+        await env.USERS.put("insider:cfg", JSON.stringify(cfg));
+        await writeAudit(env, adminName, "insider", "weekly", "内测节奏 " + WEEK_NAMES[weekday] + " " + hour + ":00");
+        return json({ ok: true, weekly: cfg.weekly });
+      }
+      return json({ ok: false, error: "不认识的 action" }, 400);
+    }
+
     return json({ ok: false, error: "没有这个管理接口" }, 404);
   }
 
@@ -562,6 +832,21 @@ export default {
         return await handleApi(request, env, url);
       } catch (err) {
         return json({ ok: false, error: "服务出错：" + String(err && err.message || err) }, 500);
+      }
+    }
+    // 内测包：没码的人连文件都拿不到（不是靠前端藏链接）
+    if (url.pathname.startsWith(INSIDER_PREFIX)) {
+      if (!env.USERS) return insiderDenied();
+      try {
+        const auth = await insiderAuth(env, request, url);
+        if (!auth) return insiderDenied();
+        const res = await env.ASSETS.fetch(request);
+        const out = new Response(res.body, res);
+        out.headers.set("cache-control", "private, no-store");
+        out.headers.set("x-robots-tag", "noindex, nofollow");
+        return out;
+      } catch (err) {
+        return insiderDenied();
       }
     }
     if (env.ASSETS) return env.ASSETS.fetch(request);

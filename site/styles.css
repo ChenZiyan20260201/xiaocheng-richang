@@ -394,6 +394,18 @@ code {
 }
 .download-prev a:hover { border-bottom-style: solid; }
 
+.download-insider {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--dim, #7d90a6);
+}
+
+.download-insider a {
+  color: #4fd1c5;
+  border-bottom: 1px dashed rgba(79, 209, 197, 0.5);
+  text-decoration: none;
+}
+
 .download-aside h3 {
   margin: 0 0 12px;
   font-size: 15px;

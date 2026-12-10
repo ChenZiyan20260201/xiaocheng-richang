@@ -115,6 +115,40 @@
       </table>
     </div>
 
+    <div class="card" id="insider-card" style="margin-top:18px">
+      <h3 style="margin:0 0 4px; font-size:17px">内测通道</h3>
+      <p class="muted" style="margin:0 0 14px; font-size:13px">
+        每周一个内测版。没有码的人就算拿到 <code>/_insider/</code> 直链也下载不到，服务端先验凭证再放文件。
+      </p>
+
+      <div class="stats" style="margin:0 0 14px">
+        <div class="stat"><b id="i-code">—</b><span>当前内测码</span></div>
+        <div class="stat"><b id="i-state">—</b><span>通道状态</span></div>
+        <div class="stat"><b id="i-weekly">—</b><span>出包节奏</span></div>
+        <div class="stat"><b id="i-uses">—</b><span>已授权设备</span></div>
+        <div class="stat"><b id="i-build">—</b><span>线上内测包</span></div>
+        <div class="stat"><b id="i-left">—</b><span>码剩余天数</span></div>
+      </div>
+
+      <div class="toolbar" style="margin-bottom:10px">
+        <button class="btn primary" id="i-rotate" type="button">换一个新码</button>
+        <button class="btn" id="i-toggle" type="button">开关通道</button>
+        <input type="text" id="i-note" maxlength="60" placeholder="本版备注（例如：v2.4.8 电梯按键修复）">
+        <button class="btn ghost" id="i-weekly-save" type="button">保存节奏</button>
+        <select id="i-weekday" class="muted">
+          <option value="0">周日</option><option value="1">周一</option><option value="2">周二</option>
+          <option value="3">周三</option><option value="4">周四</option><option value="5">周五</option>
+          <option value="6" selected>周六</option>
+        </select>
+        <input type="number" id="i-hour" min="0" max="23" value="20" style="width:80px">
+        <span class="muted" style="font-size:13px">点</span>
+      </div>
+
+      <p class="muted" id="i-link" style="font-size:13px; margin:0 0 8px">—</p>
+      <div class="msg" id="i-msg"></div>
+      <ul class="audit" id="i-list"></ul>
+    </div>
+
     <div class="card" id="audit-card" style="margin-top:18px; display:none">
       <h3 style="margin:0 0 10px; font-size:17px">操作记录</h3>
       <ul class="audit" id="audit-list"></ul>
@@ -255,6 +289,7 @@ async function login() {
   setLoggedIn(me.admin || out.name);
   renderOverview(me);
   await loadUsers();
+  await loadInsider();
 }
 
 function renderOverview(s) {
@@ -399,10 +434,88 @@ async function loadAudit() {
   }
 }
 
+
+const WEEK_CN = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+function insiderMsg(text, ok) {
+  const el = $("i-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = ok ? "msg ok" : "msg";
+}
+
+async function loadInsider() {
+  if (!$("insider-card")) return;
+  const out = await api("/api/admin/insider");
+  if (!out.ok) { insiderMsg(out.error || "读取内测配置失败"); return; }
+  $("i-code").textContent = out.code || "未生成";
+  $("i-state").textContent = out.active ? "开启" : "关闭";
+  $("i-state").style.color = out.active ? "#4fd1c5" : "#ff9a7a";
+  const w = out.weekly || { weekday: 6, hour: 20 };
+  $("i-weekly").textContent = WEEK_CN[w.weekday] + " " + String(w.hour).padStart(2, "0") + ":00";
+  $("i-weekday").value = String(w.weekday);
+  $("i-hour").value = String(w.hour);
+
+  let left = "—";
+  if (out.expires_at) {
+    const d = Math.ceil((new Date(out.expires_at).getTime() - Date.now()) / 86400000);
+    left = d > 0 ? d + " 天" : "已过期";
+  }
+  $("i-left").textContent = left;
+
+  const b = out.build;
+  $("i-build").textContent = b && b.version ? "v" + b.version : "未上传";
+  $("i-build").style.fontSize = "18px";
+  $("i-uses").textContent = String(out.uses ? out.uses.length : 0) + " 台";
+
+  $("i-link").textContent = out.active
+    ? "内测页：https://xcrc.pages.dev/insider  ·  把码发给要测的人，链接自己转发没用"
+    : "通道已关闭：输码会提示已停止，旧凭证全部失效";
+
+  const list = $("i-list");
+  list.innerHTML = "";
+  if (!out.uses || !out.uses.length) {
+    list.innerHTML = '<li class="muted">还没有人输过码</li>';
+  } else {
+    for (const u of out.uses.slice(0, 12)) {
+      const li = document.createElement("li");
+      li.innerHTML =
+        (u.ok ? '<b style="color:#4fd1c5">通过</b>' : '<b style="color:#ff9a7a">失败</b>') +
+        " " + esc(u.ip || "未知 IP") + ' <span class="muted">· ' + esc(u.ua || "") +
+        " · " + timeText(u.at) + "</span>";
+      list.appendChild(li);
+    }
+  }
+}
+
+async function insiderPost(body, label) {
+  const out = await api("/api/admin/insider", { method: "POST", body: JSON.stringify(body) });
+  if (!out.ok) { insiderMsg(out.error || (label + "失败")); return; }
+  insiderMsg(label + "成功", true);
+  await loadInsider();
+}
+
+$("i-rotate") && $("i-rotate").addEventListener("click", async () => {
+  if (!confirm("换码？现在发出去的码立刻作废，已经进来的设备 60 天内还能用。")) return;
+  await insiderPost({ action: "rotate", note: ($("i-note").value || "").trim(), days: 30 }, "换码");
+});
+$("i-toggle") && $("i-toggle").addEventListener("click", async () => {
+  const on = $("i-state").textContent === "开启";
+  await insiderPost({ action: "toggle", active: !on }, on ? "关闭通道" : "开启通道");
+});
+$("i-weekly-save") && $("i-weekly-save").addEventListener("click", async () => {
+  await insiderPost({
+    action: "weekly",
+    weekday: parseInt($("i-weekday").value, 10),
+    hour: parseInt($("i-hour").value, 10),
+  }, "保存节奏");
+});
+
 async function refreshAll() {
   const me = await api("/api/admin/overview");
   if (me.ok) renderOverview(me);
   await loadUsers();
+  await loadInsider();
 }
 
 $("login-btn").addEventListener("click", login);
@@ -428,6 +541,7 @@ $("b-do").addEventListener("click", doBan);
     setLoggedIn(me.admin);
     renderOverview(me);
     await loadUsers();
+    await loadInsider();
     return;
   }
   if (String(me.error || "").includes("管理权限")) {

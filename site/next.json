@@ -1,15 +1,15 @@
 {
-  "state": "idle",
-  "version": "v2.4.6",
-  "plan": "",
-  "eta": null,
-  "started_at": null,
+  "state": "countdown",
+  "version": "v2.4.8",
+  "plan": "内测版 v2.4.8：把内测通道接到每周节奏上，第一批内测包周六晚上放出来",
+  "eta": "2026-12-12T14:00:00Z",
+  "started_at": "2026-12-10T17:14:27Z",
   "adjust": "",
-  "updated_at": "2026-12-06T06:28:42+00:00",
+  "updated_at": "2026-12-10T17:14:27Z",
   "last": {
-    "version": "v2.4.6",
-    "started_at": "2026-12-06T06:02:00+00:00",
-    "eta": "2026-12-06T06:27:00+00:00",
-    "finished_at": "2026-12-06T06:28:42+00:00"
+    "version": "v2.4.7",
+    "started_at": "2026-12-11T01:05:00Z",
+    "eta": "2026-12-10T17:14:27Z",
+    "finished_at": "2026-12-10T17:14:27Z"
   }
 }

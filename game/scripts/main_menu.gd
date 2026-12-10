@@ -35,6 +35,16 @@ var _bg: TextureRect = null
 var _theme: Dictionary = {}
 var _update_label: Label = null
 var _ac_update: Label = null
+
+# 内测通道面板
+var _in_layer: Control = null
+var _in_code: LineEdit = null
+var _in_msg: Label = null
+var _in_state: Label = null
+var _in_build: Label = null
+var _in_button: Button = null
+var _in_busy := false
+var _in_url := ""
 var _update_notes: Array = []
 
 
@@ -60,6 +70,8 @@ func _ready() -> void:
 	_build_mp_panel()
 	_build_account_button()
 	_build_account_panel()
+	_build_insider_button()
+	_build_insider_panel()
 	start_button.pressed.connect(_on_start)
 	settings_button.pressed.connect(_on_settings)
 	quit_button.pressed.connect(_on_quit)
@@ -214,7 +226,12 @@ func _check_update() -> void:
 		return
 	var mine := String(res.get("mine", ""))
 	if bool(res.get("newer", false)):
-		_update_label.text = "发现新版本 v%s（当前 v%s） · 到 xcrc.pages.dev 下载" % [String(res.get("latest", "")), mine]
+		if bool(res.get("insider", false)):
+			_update_label.text = "内测版 v%s 已出（当前 v%s） · 内测面板里取包" % [
+				String(res.get("latest", "")), mine]
+		else:
+			_update_label.text = "发现新版本 v%s（当前 v%s） · 到 xcrc.pages.dev 下载" % [
+				String(res.get("latest", "")), mine]
 		_update_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.36))
 	else:
 		_update_label.text = "已是最新版本 v%s" % mine
@@ -712,3 +729,221 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and settings_panel.visible:
 		settings_panel.close()
 		get_viewport().set_input_as_handled()
+
+
+# ---------------- 内测通道 ----------------
+
+func _build_insider_button() -> void:
+	# 账号胶囊下面再挂一枚，不占菜单列表
+	var button := Button.new()
+	button.name = "InsiderButton"
+	button.text = "内测版 · 未启用"
+	UIStyle.style_button(button, 15)
+	button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	button.offset_left = -300.0
+	button.offset_top = 82.0
+	button.offset_right = -30.0
+	button.offset_bottom = 122.0
+	$UI/UIRoot.add_child(button)
+	_in_button = button
+	button.pressed.connect(_open_insider)
+	_refresh_insider_text()
+
+
+func _refresh_insider_text() -> void:
+	if _in_button == null:
+		return
+	if Account.has_insider():
+		var ver := Account.insider_version
+		_in_button.text = "内测版 · v%s" % ver if ver != "" else "内测版 · 已启用"
+		_in_button.add_theme_color_override("font_color", Color(0.36, 0.86, 0.78))
+	else:
+		_in_button.text = "内测版 · 未启用"
+		_in_button.remove_theme_color_override("font_color")
+
+
+func _build_insider_panel() -> void:
+	_in_layer = Control.new()
+	_in_layer.name = "InsiderPanel"
+	_in_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_in_layer.visible = false
+	$UI/UIRoot.add_child(_in_layer)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.03, 0.05, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_in_layer.add_child(shade)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -360.0
+	panel.offset_top = -256.0
+	panel.offset_right = 360.0
+	panel.offset_bottom = 256.0
+	UIStyle.style_panel(panel, 30)
+	_in_layer.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+
+	var title := Label.new()
+	title.text = "内测通道"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.style_title(title, 32)
+	box.add_child(title)
+
+	var tip := Label.new()
+	tip.text = "每周一个内测版。填上作者发来的内测版本码，这台机器就一直走内测通道；码换了要重新输。"
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size = Vector2(620.0, 44.0)
+	UIStyle.style_body(tip, 15)
+	tip.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+	box.add_child(tip)
+
+	_in_code = _mk_edit(box, "内测码", "XC-XXXX-XXXX")
+	_in_code.max_length = 24
+	_in_code.text_changed.connect(func(_t: String) -> void: _in_code.text = _in_code.text.to_upper())
+
+	_in_state = Label.new()
+	_in_state.text = ""
+	_in_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_in_state.custom_minimum_size = Vector2(620.0, 22.0)
+	UIStyle.style_body(_in_state, 16)
+	box.add_child(_in_state)
+
+	_in_build = Label.new()
+	_in_build.text = ""
+	_in_build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_in_build.custom_minimum_size = Vector2(620.0, 76.0)
+	UIStyle.style_body(_in_build, 15)
+	box.add_child(_in_build)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+
+	var enter := Button.new()
+	enter.text = "启用内测"
+	UIStyle.style_button(enter, 16)
+	enter.custom_minimum_size = Vector2(160.0, 46.0)
+	enter.pressed.connect(_on_insider_enter)
+	row.add_child(enter)
+
+	var dl := Button.new()
+	dl.text = "打开内测下载页"
+	UIStyle.style_button(dl, 16)
+	dl.custom_minimum_size = Vector2(200.0, 46.0)
+	dl.pressed.connect(func() -> void: OS.shell_open("https://xcrc.pages.dev/insider"))
+	row.add_child(dl)
+
+	var copy := Button.new()
+	copy.text = "复制内测包直链"
+	UIStyle.style_button(copy, 16)
+	copy.custom_minimum_size = Vector2(200.0, 46.0)
+	copy.pressed.connect(_on_insider_copy)
+	row.add_child(copy)
+
+	var off := Button.new()
+	off.text = "退出内测"
+	UIStyle.style_button(off, 16)
+	off.custom_minimum_size = Vector2(140.0, 46.0)
+	off.pressed.connect(_on_insider_off)
+	row.add_child(off)
+
+	var close := Button.new()
+	close.text = "关闭"
+	UIStyle.style_button(close, 16)
+	close.custom_minimum_size = Vector2(120.0, 46.0)
+	close.pressed.connect(_close_insider)
+	row.add_child(close)
+
+	_in_msg = Label.new()
+	_in_msg.text = ""
+	_in_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_in_msg.custom_minimum_size = Vector2(620.0, 48.0)
+	UIStyle.style_body(_in_msg, 15)
+	box.add_child(_in_msg)
+
+	_refresh_insider_panel()
+
+
+func _refresh_insider_panel() -> void:
+	if _in_state == null:
+		return
+	if Account.has_insider():
+		_in_state.text = "当前：内测通道已启用（%s）" % (
+			"v" + Account.insider_version if Account.insider_version != "" else "凭证有效")
+		_in_state.add_theme_color_override("font_color", Color(0.36, 0.86, 0.78))
+		_in_build.text = "这台机器会先拿内测包。正式版照旧能玩，两个版本的云存档通用。"
+		_in_code.text = ""
+		_in_code.placeholder_text = "已启用，换码就填新的"
+	else:
+		_in_state.text = "当前：正式版通道"
+		_in_state.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+		_in_build.text = "没有内测码就走正式版：xcrc.pages.dev 上的安装包一直是公开的，内测包只对输过码的人开放。"
+	_refresh_insider_text()
+
+
+func _open_insider() -> void:
+	_in_msg.text = ""
+	_refresh_insider_panel()
+	_in_layer.visible = true
+	_in_code.grab_focus()
+
+
+func _close_insider() -> void:
+	_in_layer.visible = false
+	start_button.grab_focus()
+
+
+func _on_insider_enter() -> void:
+	if _in_busy:
+		return
+	var code: String = _in_code.text.strip_edges()
+	if code == "":
+		if Account.has_insider():
+			_in_msg.text = "已经启用了。要换码就把新的内测码填进来。"
+		else:
+			_in_msg.text = "内测码是空的，先填上作者发的那串。"
+		return
+	_in_busy = true
+	_in_msg.text = "正在验证内测码…"
+	var res: Dictionary = await Account.insider_redeem(code)
+	_in_busy = false
+	if not bool(res.get("ok", false)):
+		_in_msg.text = String(res.get("error", "内测码不对"))
+		return
+	var build: Dictionary = res.get("build", {})
+	_in_url = ""
+	var files: Dictionary = build.get("files", {}) if build.get("files") is Dictionary else {}
+	var win: Dictionary = files.get("windows", {}) if files.get("windows") is Dictionary else {}
+	var rel := String(win.get("url", ""))
+	if rel != "":
+		_in_url = "https://xcrc.pages.dev" + rel
+	var ver := String(build.get("version", ""))
+	_in_msg.text = "内测码通过。"
+	if ver != "":
+		_in_msg.text += " 这周的内测版是 v%s。" % ver
+	else:
+		_in_msg.text += " 这周的内测包还没放上来，出了会自动提示。"
+	_refresh_insider_panel()
+	await _check_update()
+
+
+func _on_insider_off() -> void:
+	if not Account.has_insider():
+		_in_msg.text = "现在就是正式版通道。"
+		return
+	Account.insider_clear()
+	_in_url = ""
+	_in_msg.text = "已退出内测，回到正式版通道。要再进来得重新输码。"
+	_refresh_insider_panel()
+
+
+func _on_insider_copy() -> void:
+	if _in_url == "":
+		_in_msg.text = "还没拿到内测包链接，先输码验证。"
+		return
+	DisplayServer.clipboard_set(_in_url)
+	_in_msg.text = "内测包直链已复制。这个链接带你的凭证，别公开发出去。"

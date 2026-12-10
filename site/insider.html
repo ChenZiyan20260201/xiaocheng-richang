@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内测通道 · 小城日常</title>
+<meta name="description" content="《小城日常》内测通道：输入内测版本码才能下载每周的内测包。">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="insider.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="./">
+    <span class="brand-mark">城</span>
+    <span class="brand-text">小城日常<em>CITY LIFE</em></span>
+  </a>
+  <nav class="nav-links">
+    <a href="./#download">正式版下载</a>
+    <a href="insider">内测通道</a>
+    <a href="./#changelog">更新记录</a>
+    <a href="https://github.com/ChenZiyan20260201/xiaocheng-richang" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <span class="nav-version" id="nav-version">内测</span>
+</header>
+
+<main class="insider-main">
+
+  <section class="insider-hero">
+    <p class="insider-kicker">INSIDER BUILD</p>
+    <h1>内测通道</h1>
+    <p class="insider-sub">
+      每周一个内测版，先给拿到码的人玩。输入内测版本码后，这台设备会记 60 天；
+      内测包地址带着你的凭证，别人转发链接也下不了。
+    </p>
+  </section>
+
+  <section class="insider-gate" id="gate">
+    <form class="insider-form" id="code-form" novalidate>
+      <label class="insider-field">
+        <span>内测版本码</span>
+        <input id="code-input" name="code" autocomplete="off" spellcheck="false"
+               maxlength="24" placeholder="XC-XXXX-XXXX">
+      </label>
+      <button class="btn btn-primary insider-submit" id="code-submit" type="submit">进入内测通道</button>
+      <p class="insider-msg" id="code-msg"></p>
+    </form>
+    <p class="insider-hint">
+      码是作者在后台生成的，一周一个版本，过期要新的。没有码就走<a href="./#download">正式版下载</a>，内容一样稳。
+    </p>
+  </section>
+
+  <section class="insider-build" id="build" hidden>
+    <div class="build-head">
+      <div>
+        <p class="insider-kicker">当前内测版</p>
+        <h2 id="build-version">v—</h2>
+      </div>
+      <div class="build-meta">
+        <span id="build-date">—</span>
+        <span class="dot">·</span>
+        <span id="build-weekly">—</span>
+      </div>
+    </div>
+
+    <div class="build-actions">
+      <a class="btn btn-primary" id="dl-windows" href="#" download>下载 Windows 内测包</a>
+      <a class="btn btn-ghost" id="dl-android" href="#" download hidden>下载 Android 内测包</a>
+      <button class="btn btn-ghost" id="build-out" type="button">退出内测通道</button>
+    </div>
+    <p class="insider-note" id="build-note">解压后双击 CityLife.exe。内测包的存档和正式版共用同一个账号。</p>
+
+    <div class="build-notes">
+      <h3>这一版改了什么</h3>
+      <ul id="build-notes"></ul>
+    </div>
+
+    <p class="insider-tip" id="build-tip"></p>
+  </section>
+
+  <section class="insider-faq">
+    <h2>规则</h2>
+    <ul>
+      <li><b>每周一个内测版。</b>周六晚上出包，版本号比正式版大一位（比如正式 2.4.7、内测 2.4.8）。</li>
+      <li><b>没码拿不到文件。</b>内测包不在正式下载区，地址要带凭证；裸链接打开只有一句提示。</li>
+      <li><b>码会换。</b>作者换码后旧码立刻作废，已进入的设备最多再记 60 天。</li>
+      <li><b>存档通用。</b>内测版和正式版用同一个账号、同一份云存档，随时可以退回去。</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>《小城日常》· 内测通道 · 引擎 Godot 4.5</p>
+  <p class="footer-dim">内测版可能有存档格式变化和未完成的模型，遇到问题把版本号一起报给作者。</p>
+</footer>
+
+<script src="insider.js"></script>
+</body>
+</html>
