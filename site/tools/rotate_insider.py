@@ -84,6 +84,11 @@ def main() -> None:
     now = datetime.now(timezone.utc)
 
     if args.rotate:
+        # 期次：同月接着上一期数，换月从 01 开始
+        ym = now.strftime("%Y-%m")
+        prev = str(cfg.get("issue", ""))
+        seq = int(prev[-2:]) + 1 if prev.startswith(ym) else 1
+        cfg["issue"] = f"{ym}-{seq:02d}"
         cfg["code"] = make_code()
         cfg["active"] = True
         cfg["note"] = args.note or cfg.get("note", "")
@@ -91,6 +96,7 @@ def main() -> None:
         cfg["expires_at"] = (now + timedelta(days=args.days)).isoformat(timespec="seconds").replace("+00:00", "Z")
         kv_put("insider:cfg", cfg)
         print(f"新内测码 {cfg['code']}（{args.days} 天有效，到期或下次换码作废）")
+        print(f"ISSUE={cfg['issue']}")
         return
 
     if args.on:
