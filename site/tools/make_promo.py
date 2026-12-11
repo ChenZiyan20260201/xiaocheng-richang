@@ -6,12 +6,12 @@
 版式：
     1600×900，游戏实截打底 + 左侧压深
     左上角城市标 + INSIDER ISSUE
-    主标题两行：2026年12月第2期 / 内测版本码发布！
+    主标题两行：2026年12月02期 / 内测版本码发布！
     底部 150px 通栏白条，放期号说明与入口地址
 
 用法：
     python3 tools/make_promo.py --bg ../game/shots/v245/street.png \\
-        --out ../dist/promo/xiaocheng_insider_2026-12-2.png
+        --out ../dist/promo/xiaocheng_insider_2026-12-02.png
     # 期号按当周周六是本月第几个周六算；也可以 --issue 2026-12 --no 3 手动指定
 """
 
@@ -66,19 +66,21 @@ def issue_of(day: date) -> int:
     return max(1, count)
 
 
-def parse_issue(text: str) -> tuple[int, int]:
-    m = re.match(r"^\s*(\d{4})\D{0,2}(\d{1,2})\s*$", text)
+def parse_issue(text: str) -> tuple[int, int, int]:
+    """2026-12-01 / 2026年12月01期 / 2026-12-1 都认。"""
+    m = re.match(r"^\s*(\d{4})\D{0,2}(\d{1,2})(?:\D{0,3}(\d{1,2}))?\D{0,3}\s*$", text)
     if not m:
-        raise SystemExit(f"--issue 要写成 2026-12 这种年月，收到的是 {text!r}")
+        raise SystemExit(f"--issue 要写成 2026-12-01 这种 年月期，收到的是 {text!r}")
     year, month = int(m.group(1)), int(m.group(2))
+    index = int(m.group(3)) if m.group(3) else 0
     if not 1 <= month <= 12:
         raise SystemExit("月份要在 1-12 之间")
-    return year, month
+    return year, month, index
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--issue", default="", help="期号年月，例如 2026-12；不填按当天算")
+    parser.add_argument("--issue", default="", help="期号，例如 2026-12-01（年月+当月第几期）；不填按当天和当月周序算")
     parser.add_argument("--no", type=int, default=0, help="本月第几期；不填按当周周六自动算")
     parser.add_argument("--bg", required=True, help="游戏截图，1280×720 起")
     parser.add_argument("--sub", default="本期内测版已放出 · 输码即得内测包")
@@ -89,10 +91,14 @@ def main() -> None:
 
     today = date.today()
     if args.issue:
-        year, month = parse_issue(args.issue)
+        year, month, idx = parse_issue(args.issue)
     else:
-        year, month = today.year, today.month
-    no = args.no or issue_of(today if not args.issue else date(year, month, 15))
+        year, month, idx = today.year, today.month, 0
+    no = args.no or idx
+    if no <= 0:
+        if args.issue:
+            raise SystemExit("--issue 少了期次：写成 2026-12-02，或另加 --no 2")
+        no = issue_of(today)
 
     bg = fit_cover(Image.open(args.bg).convert("RGB"), W, H).filter(ImageFilter.GaussianBlur(0.5))
     canvas = Image.composite(Image.new("RGB", (W, H), (6, 10, 16)), bg, gradient(W, H))
@@ -113,7 +119,8 @@ def main() -> None:
     # 主标题：两行，期号 + 发布
     line1 = font("Bold", 96)
     line2 = font("Black", 112)
-    draw.text((MARGIN, 300), f"{year}年{month}月第{no}期", font=line1, fill=(214, 230, 244), anchor="lm")
+    draw.text((MARGIN, 300), f"{year}年{month:02d}月{no:02d}期", font=line1,
+              fill=(214, 230, 244), anchor="lm")
     draw.text((MARGIN, 418), "内测版本码发布！", font=line2, fill=(250, 252, 255), anchor="lm")
 
     # 分隔细线
@@ -140,7 +147,7 @@ def main() -> None:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, quality=95)
-    print(f"期宣传图 {out}  {W}×{H}  期号 {year}年{month:02d}月第{no}期")
+    print(f"期宣传图 {out}  {W}×{H}  期号 {year}年{month:02d}月{no:02d}期")
 
 
 if __name__ == "__main__":
