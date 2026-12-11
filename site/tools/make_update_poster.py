@@ -31,12 +31,35 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(path), size)
 
 
-def fit_cover(img: Image.Image, w: int, h: int) -> Image.Image:
+def fit_cover(img: Image.Image, w: int, h: int, focus: str = "center") -> Image.Image:
     scale = max(w / img.width, h / img.height)
     resized = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
-    left = (resized.width - w) // 2
+    extra = max(0, resized.width - w)
+    if focus == "right":
+        left = extra
+    elif focus == "left":
+        left = 0
+    else:
+        left = extra // 2
     top = (resized.height - h) // 2
     return resized.crop((left, top, left + w, top + h))
+
+
+def panel_mask(w: int, h: int, x0: int, feather: int = 220) -> Image.Image:
+    """左侧整块不透明的遮罩，右侧羽化过渡，保证左边的字不被底图串味。"""
+    m = Image.new("L", (w, h), 0)
+    px = m.load()
+    for x in range(w):
+        if x <= x0:
+            a = 255
+        elif x >= x0 + feather:
+            a = 0
+        else:
+            t = (x - x0) / feather
+            a = round(255 * (1 - t) ** 1.6)
+        for y in range(h):
+            px[x, y] = a
+    return m
 
 
 def gradient(w: int, h: int, left_alpha: int = 250, right_alpha: int = 54) -> Image.Image:
@@ -53,10 +76,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True, help="这次更新的版本号，例如 2.4.8")
     parser.add_argument("--bg", required=True, help="游戏截图，1280×720 起")
-    parser.add_argument("--tag", default="UPDATE", help="左上小标签")
-    parser.add_argument("--line", default="已经能玩了", help="版本号下面那行短句")
-    parser.add_argument("--issue", default="", help="可选：这版属于哪一期，例如 2026-12-01")
+    parser.add_argument("--tag", default="VERSION UPDATE", help="左上小标签")
+    parser.add_argument("--line", default="本次更新已上线", help="版本号下面那行短句")
+    parser.add_argument("--issue", default="", help="兼容旧参数，图里不写期号")
     parser.add_argument("--url", default="xcrc.pages.dev")
+    parser.add_argument("--focus", default="right", choices=["left", "center", "right"],
+                        help="背景取景重心，默认靠右，把左边腾出来放字")
+    parser.add_argument("--crop", type=float, default=0.70,
+                        help="背景横向留多少（0.7=取七成；1.0=整张，配强压角）")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -64,13 +91,24 @@ def main() -> None:
     if re.search(r"\.0$", ver):
         raise SystemExit("x.x.0 是正式版，更新宣传图要单独按正式版做，别按内测版走")
 
-    issue_text = ""
-    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", args.issue.strip())
-    if m:
-        issue_text = f"{m.group(1)}年{m.group(2)}月{m.group(3)}期"
-
-    bg = fit_cover(Image.open(args.bg).convert("RGB"), W, H).filter(ImageFilter.GaussianBlur(0.5))
-    canvas = Image.composite(Image.new("RGB", (W, H), (6, 10, 16)), bg, gradient(W, H))
+    # 背景就是这次更新的内容（主菜单、内测面板这种），压暗到能放字的程度
+    src = Image.open(args.bg).convert("RGB")
+    if args.crop < 0.999 and args.focus != "center":
+        # 切掉原图左边那排字（游戏标题、菜单），纵向贴顶，别把右上角的按钮切掉
+        cw = int(src.width * max(0.35, min(1.0, args.crop)))
+        x0 = src.width - cw if args.focus == "right" else 0
+        src = src.crop((x0, 0, x0 + cw, src.height))
+    bg = fit_cover(src, W, H)
+    if args.crop >= 0.999:
+        # 整张图当底：左边压一块实心暗板，右边原样露出这次更新的样子
+        bg = bg.filter(ImageFilter.GaussianBlur(0.4))
+        bg = Image.blend(bg, Image.new("RGB", (W, H), (6, 10, 16)), 0.16)
+        solid = Image.new("RGB", (W, H), (8, 12, 18))
+        canvas = Image.composite(solid, bg, panel_mask(W, H, int(W * 0.56), 260))
+    else:
+        bg = bg.filter(ImageFilter.GaussianBlur(1.4))
+        canvas = Image.blend(bg, Image.new("RGB", (W, H), (4, 8, 13)), 0.38)
+        canvas = Image.composite(Image.new("RGB", (W, H), (4, 8, 13)), canvas, gradient(W, H, 232, 40))
     draw = ImageDraw.Draw(canvas)
 
     # 城市标
@@ -93,10 +131,6 @@ def main() -> None:
     # 短分隔
     draw.rectangle((MARGIN, 520, MARGIN + 120, 525), fill=(255, 255, 255, 120))
 
-    if issue_text:
-        draw.text((MARGIN, 570), issue_text, font=font("Regular", 30),
-                  fill=(176, 196, 214), anchor="lm")
-
     # 右下水印
     draw.text((W - MARGIN, H - BAND - 36), args.url, font=font("Medium", 26),
               fill=(140, 165, 188), anchor="rm")
@@ -106,8 +140,7 @@ def main() -> None:
     draw.rectangle((MARGIN, H - BAND + 40, MARGIN + 6, H - 40), fill=ACCENT)
     draw.text((MARGIN + 26, H - BAND + 38), "《小城日常》", font=font("Bold", 34),
               fill=(20, 28, 38), anchor="la")
-    bottom = "更新已上线" if not issue_text else f"更新已上线 · {issue_text}"
-    draw.text((MARGIN + 26, H - BAND + 88), bottom, font=font("Regular", 24),
+    draw.text((MARGIN + 26, H - BAND + 88), "内测版 · 每周一期", font=font("Regular", 24),
               fill=(96, 112, 130), anchor="la")
     draw.text((W - MARGIN, H - BAND // 2), args.url, font=font("Bold", 30),
               fill=(24, 32, 42), anchor="rm")
