@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 FONT_DIR = Path("/usr/share/fonts/opentype/noto")
 W, H = 1600, 900
 BAND = 160
+PLAIN_BAND = 96
 MARGIN = 96
 ACCENT = (53, 208, 181)
 
@@ -84,6 +85,10 @@ def main() -> None:
                         help="背景取景重心，默认靠右，把左边腾出来放字")
     parser.add_argument("--crop", type=float, default=0.70,
                         help="背景横向留多少（0.7=取七成；1.0=整张，配强压角）")
+    parser.add_argument("--trim", type=int, default=0,
+                        help="从截图底部先切掉多少像素，去掉被白条压住的半行字")
+    parser.add_argument("--style", default="plain", choices=["plain", "panel"],
+                        help="plain=底图原样当实截，字只放底部白条；panel=左侧压暗板放字")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -93,13 +98,19 @@ def main() -> None:
 
     # 背景就是这次更新的内容（主菜单、内测面板这种），压暗到能放字的程度
     src = Image.open(args.bg).convert("RGB")
-    if args.crop < 0.999 and args.focus != "center":
+    if args.style != "plain" and args.crop < 0.999 and args.focus != "center":
         # 切掉原图左边那排字（游戏标题、菜单），纵向贴顶，别把右上角的按钮切掉
         cw = int(src.width * max(0.35, min(1.0, args.crop)))
         x0 = src.width - cw if args.focus == "right" else 0
         src = src.crop((x0, 0, x0 + cw, src.height))
     bg = fit_cover(src, W, H)
-    if args.crop >= 0.999:
+    if args.style == "plain":
+        # 底图就是游戏实截，整张摆上去不压色；所有字只占底部一条，不盖在画面上
+        if args.trim > 0:
+            src = src.crop((0, 0, src.width, max(200, src.height - args.trim)))
+        canvas = Image.new("RGB", (W, H), (255, 255, 255))
+        canvas.paste(fit_cover(src, W, H - PLAIN_BAND), (0, 0))
+    elif args.crop >= 0.999:
         # 整张图当底：左边压一块实心暗板，右边原样露出这次更新的样子
         bg = bg.filter(ImageFilter.GaussianBlur(0.4))
         bg = Image.blend(bg, Image.new("RGB", (W, H), (6, 10, 16)), 0.16)
@@ -110,6 +121,24 @@ def main() -> None:
         canvas = Image.blend(bg, Image.new("RGB", (W, H), (4, 8, 13)), 0.38)
         canvas = Image.composite(Image.new("RGB", (W, H), (4, 8, 13)), canvas, gradient(W, H, 232, 40))
     draw = ImageDraw.Draw(canvas)
+
+    if args.style == "plain":
+        # 大字版本号进白条，画面留白给实截
+        top = H - PLAIN_BAND
+        draw.rectangle((0, top, W, H), fill=(255, 255, 255))
+        draw.rectangle((MARGIN, top + 26, MARGIN + 6, H - 26), fill=ACCENT)
+        draw.text((MARGIN + 26, top + PLAIN_BAND // 2), f"v{ver}", font=font("Black", 46),
+                  fill=(16, 24, 34), anchor="lm")
+        vw = draw.textlength(f"v{ver}", font=font("Black", 46))
+        draw.text((MARGIN + 26 + vw + 20, top + PLAIN_BAND // 2 + 2), args.line,
+                  font=font("Medium", 30), fill=(82, 98, 116), anchor="lm")
+        draw.text((W - MARGIN, top + PLAIN_BAND // 2), args.url, font=font("Bold", 28),
+                  fill=(20, 28, 38), anchor="rm")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        canvas.save(out, quality=95)
+        print(f"更新图 {out}  {W}×{H}  v{ver}  plain")
+        return
 
     # 城市标
     draw.rounded_rectangle((MARGIN, 78, MARGIN + 74, 152), radius=18, fill=ACCENT)
