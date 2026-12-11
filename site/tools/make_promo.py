@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""每发一版做一张宣传图。
+"""内测期宣传图：一周一期，一期一张，只讲「某年某月期内测版本码发布」。
 
-版式固定：
-    上半张       游戏实截 + 深色压角，左侧放大标题、版本胶囊、三条改动
-    最底下一条   通栏纯白长条（不留字、不放假码，位置留给人工补码/二维码）
+不写版本号、不写更新内容、不把内测码印在图上——这张图代表「期」。
+
+版式：
+    1600×900，游戏实截打底 + 左侧压深
+    左上角城市标 + INSIDER ISSUE
+    主标题两行：2026年12月期 / 内测版本码发布！
+    底部 150px 通栏白条，放期号说明与入口地址
 
 用法：
-    python3 tools/make_promo.py --version v2.4.7 \\
-        --bg ../game/shots/v245/street.png \\
-        --point "内测码一周一换，只有输过码的人能拿内测包" \\
-        --point "官网 /insider 输码取包，裸链接 403" \\
-        --point "后台可直接换码、开关通道" \\
-        --out ../dist/promo/xiaocheng_v2.4.7.png
-
-不传 --point 就从 src/changelog.json 里取这一版的前三条。
+    python3 tools/make_promo.py --issue 2026-12 --bg ../game/shots/v245/street.png \\
+        --out ../dist/promo/xiaocheng_insider_2026-12.png
 """
 
 import argparse
-import json
-import textwrap
+import re
+from datetime import date
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -26,8 +24,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 FONT_DIR = Path("/usr/share/fonts/opentype/noto")
 W, H = 1600, 900
-BAND = 150           # 底部白条高度（通栏）
+BAND = 160
 MARGIN = 96
+ACCENT = (53, 208, 181)
 
 
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -45,94 +44,89 @@ def fit_cover(img: Image.Image, w: int, h: int) -> Image.Image:
     return resized.crop((left, top, left + w, top + h))
 
 
-def gradient(w: int, h: int, left_alpha: int = 232, right_alpha: int = 60) -> Image.Image:
+def gradient(w: int, h: int, left_alpha: int = 240, right_alpha: int = 40) -> Image.Image:
     layer = Image.new("L", (w, h), 0)
     px = layer.load()
     for x in range(w):
-        t = x / max(1, w - 1)
-        a = round(left_alpha + (right_alpha - left_alpha) * t)
+        a = round(left_alpha + (right_alpha - left_alpha) * (x / max(1, w - 1)))
         for y in range(h):
             px[x, y] = a
     return layer
 
 
-def notes_for(version: str) -> list[str]:
-    try:
-        data = json.loads((ROOT / "src" / "changelog.json").read_text(encoding="utf-8"))
-    except Exception:
-        return []
-    for item in data:
-        if str(item.get("version", "")).lstrip("v") == version.lstrip("v"):
-            return [str(n) for n in item.get("notes", [])][:3]
-    return []
+def parse_issue(text: str) -> tuple[int, int]:
+    m = re.match(r"^\s*(\d{4})\D{0,2}(\d{1,2})\s*$", text)
+    if not m:
+        raise SystemExit(f"--issue 要写成 2026-12 这种年月，收到的是 {text!r}")
+    year, month = int(m.group(1)), int(m.group(2))
+    if not 1 <= month <= 12:
+        raise SystemExit("月份要在 1-12 之间")
+    return year, month
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", required=True)
+    parser.add_argument("--issue", default="", help="期号年月，例如 2026-12；不填按当天算")
     parser.add_argument("--bg", required=True, help="游戏截图，1280×720 起")
-    parser.add_argument("--point", action="append", default=[], help="改动要点，可重复，最多三条")
-    parser.add_argument("--kicker", default="INSIDER CHANNEL")
-    parser.add_argument("--sub", default="", help="副标题，默认按版本自动写")
+    parser.add_argument("--sub", default="本期内测版已放出 · 输码即得内测包")
+    parser.add_argument("--url", default="xcrc.pages.dev/insider")
+    parser.add_argument("--note", default="每周一期 · 内测码只在期内有效")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    ver = args.version.lstrip("v")
-    points = args.point[:3] or notes_for(ver)
-    points = [textwrap.shorten(p, 34, placeholder="…") for p in points]
+    if args.issue:
+        year, month = parse_issue(args.issue)
+    else:
+        today = date.today()
+        year, month = today.year, today.month
 
-    bg = fit_cover(Image.open(args.bg).convert("RGB"), W, H).filter(ImageFilter.GaussianBlur(0.6))
+    bg = fit_cover(Image.open(args.bg).convert("RGB"), W, H).filter(ImageFilter.GaussianBlur(0.5))
     canvas = Image.composite(Image.new("RGB", (W, H), (6, 10, 16)), bg, gradient(W, H))
-
     draw = ImageDraw.Draw(canvas)
 
-    # 左上角城市标
-    mark = font("Black", 40)
-    draw.rounded_rectangle((MARGIN, 78, MARGIN + 74, 152), radius=18, fill=(53, 208, 181))
-    draw.text((MARGIN + 37, 115), "城", font=mark, fill=(8, 14, 20), anchor="mm")
+    # 左上城市标
+    draw.rounded_rectangle((MARGIN, 78, MARGIN + 74, 152), radius=18, fill=ACCENT)
+    draw.text((MARGIN + 37, 115), "城", font=font("Black", 40), fill=(8, 14, 20), anchor="mm")
 
-    # 版本胶囊
-    pill_font = font("Bold", 26)
-    pill_text = f"v{ver}"
-    pw = draw.textlength(pill_text, font=pill_font)
-    px0, py0 = MARGIN, 196
-    draw.rounded_rectangle((px0, py0, px0 + pw + 56, py0 + 52), radius=26, fill=(53, 208, 181))
-    draw.text((px0 + 28, py0 + 26), pill_text, font=pill_font, fill=(6, 14, 20), anchor="lm")
+    # 期号标签
+    kick_font = font("Medium", 26)
+    kick = "INSIDER ISSUE"
+    kw = draw.textlength(kick, font=kick_font)
+    draw.rounded_rectangle((MARGIN, 186, MARGIN + kw + 48, 234), radius=24,
+                           outline=(120, 160, 190), width=2)
+    draw.text((MARGIN + 24, 210), kick, font=kick_font, fill=(150, 178, 200), anchor="lm")
 
-    kick = font("Medium", 24)
-    draw.text((px0 + pw + 84, py0 + 26), args.kicker, font=kick,
-              fill=(150, 178, 200), anchor="lm")
+    # 主标题：两行，期号 + 发布
+    line1 = font("Bold", 96)
+    line2 = font("Black", 112)
+    draw.text((MARGIN, 300), f"{year}年{month}月期", font=line1, fill=(214, 230, 244), anchor="lm")
+    draw.text((MARGIN, 418), "内测版本码发布！", font=line2, fill=(250, 252, 255), anchor="lm")
 
-    # 主标题
-    title = font("Black", 132)
-    draw.text((MARGIN - 6, 300), "小城日常", font=title, fill=(246, 250, 255), anchor="lm")
+    # 分隔细线
+    draw.rectangle((MARGIN, 500, MARGIN + 120, 505), fill=ACCENT)
 
-    latin = font("Light", 34)
-    draw.text((MARGIN, 388), "C I T Y   L I F E", font=latin, fill=(120, 214, 198), anchor="lm")
+    # 说明
+    draw.text((MARGIN, 552), args.sub, font=font("Regular", 32), fill=(198, 216, 232), anchor="lm")
+    draw.text((MARGIN, 604), args.note, font=font("Light", 26), fill=(146, 170, 192), anchor="lm")
 
-    # 副标题
-    sub = args.sub or "生活向 3D 城市漫游 · 公交地铁自己跑，房子自己攒"
-    draw.text((MARGIN, 442), sub, font=font("Regular", 30), fill=(196, 213, 228), anchor="lm")
-
-    # 三条改动
-    bullet_font = font("Regular", 27)
-    y = 520
-    for i, p in enumerate(points, start=1):
-        draw.ellipse((MARGIN, y - 6, MARGIN + 12, y + 6), fill=(53, 208, 181))
-        draw.text((MARGIN + 34, y), p, font=bullet_font, fill=(214, 227, 238), anchor="lm")
-        y += 58 if i <= len(points) else 0
-
-    # 右下角水印
-    draw.text((W - MARGIN, H - BAND - 34), "xcrc.pages.dev", font=font("Medium", 26),
+    # 右下水印
+    draw.text((W - MARGIN, H - BAND - 36), args.url, font=font("Medium", 26),
               fill=(140, 165, 188), anchor="rm")
 
-    # 底部通栏白条：宽、干净，位置留给人工补码
+    # 底部通栏白条
     draw.rectangle((0, H - BAND, W, H), fill=(255, 255, 255))
+    draw.rectangle((MARGIN, H - BAND + 40, MARGIN + 6, H - 40), fill=ACCENT)
+    draw.text((MARGIN + 26, H - BAND + 38), "《小城日常》内测通道", font=font("Bold", 34),
+              fill=(20, 28, 38), anchor="la")
+    draw.text((MARGIN + 26, H - BAND + 88), "一期一码，期内有效；下一期换新码，旧码作废",
+              font=font("Regular", 24), fill=(96, 112, 130), anchor="la")
+    draw.text((W - MARGIN, H - BAND // 2), args.url, font=font("Bold", 30),
+              fill=(24, 32, 42), anchor="rm")
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, quality=95)
-    print(f"宣传图 {out}  {W}×{H}  白条 {BAND}px")
+    print(f"期宣传图 {out}  {W}×{H}  期号 {year}-{month:02d}")
 
 
 if __name__ == "__main__":
