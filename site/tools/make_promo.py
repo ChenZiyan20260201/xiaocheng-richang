@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""内测期宣传图：一周一期，一期一张，只讲「某年某月期内测版本码发布」。
+"""内测期宣传图：一周一期，一期一张，只讲「某年某月第几期内测版本码发布」。
 
 不写版本号、不写更新内容、不把内测码印在图上——这张图代表「期」。
 
 版式：
     1600×900，游戏实截打底 + 左侧压深
     左上角城市标 + INSIDER ISSUE
-    主标题两行：2026年12月期 / 内测版本码发布！
+    主标题两行：2026年12月第2期 / 内测版本码发布！
     底部 150px 通栏白条，放期号说明与入口地址
 
 用法：
-    python3 tools/make_promo.py --issue 2026-12 --bg ../game/shots/v245/street.png \\
-        --out ../dist/promo/xiaocheng_insider_2026-12.png
+    python3 tools/make_promo.py --bg ../game/shots/v245/street.png \\
+        --out ../dist/promo/xiaocheng_insider_2026-12-2.png
+    # 期号按当周周六是本月第几个周六算；也可以 --issue 2026-12 --no 3 手动指定
 """
 
 import argparse
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -54,6 +55,17 @@ def gradient(w: int, h: int, left_alpha: int = 240, right_alpha: int = 40) -> Im
     return layer
 
 
+def issue_of(day: date) -> int:
+    """这一期是这个月的第几期：按当周周六是本月第几个周六算（本周六出包）。"""
+    sat = day + timedelta(days=(5 - day.weekday()) % 7)
+    count = 0
+    cur = sat
+    while cur.month == sat.month:
+        count += 1
+        cur -= timedelta(days=7)
+    return max(1, count)
+
+
 def parse_issue(text: str) -> tuple[int, int]:
     m = re.match(r"^\s*(\d{4})\D{0,2}(\d{1,2})\s*$", text)
     if not m:
@@ -67,6 +79,7 @@ def parse_issue(text: str) -> tuple[int, int]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--issue", default="", help="期号年月，例如 2026-12；不填按当天算")
+    parser.add_argument("--no", type=int, default=0, help="本月第几期；不填按当周周六自动算")
     parser.add_argument("--bg", required=True, help="游戏截图，1280×720 起")
     parser.add_argument("--sub", default="本期内测版已放出 · 输码即得内测包")
     parser.add_argument("--url", default="xcrc.pages.dev/insider")
@@ -74,11 +87,12 @@ def main() -> None:
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
+    today = date.today()
     if args.issue:
         year, month = parse_issue(args.issue)
     else:
-        today = date.today()
         year, month = today.year, today.month
+    no = args.no or issue_of(today if not args.issue else date(year, month, 15))
 
     bg = fit_cover(Image.open(args.bg).convert("RGB"), W, H).filter(ImageFilter.GaussianBlur(0.5))
     canvas = Image.composite(Image.new("RGB", (W, H), (6, 10, 16)), bg, gradient(W, H))
@@ -99,7 +113,7 @@ def main() -> None:
     # 主标题：两行，期号 + 发布
     line1 = font("Bold", 96)
     line2 = font("Black", 112)
-    draw.text((MARGIN, 300), f"{year}年{month}月期", font=line1, fill=(214, 230, 244), anchor="lm")
+    draw.text((MARGIN, 300), f"{year}年{month}月第{no}期", font=line1, fill=(214, 230, 244), anchor="lm")
     draw.text((MARGIN, 418), "内测版本码发布！", font=line2, fill=(250, 252, 255), anchor="lm")
 
     # 分隔细线
@@ -126,7 +140,7 @@ def main() -> None:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, quality=95)
-    print(f"期宣传图 {out}  {W}×{H}  期号 {year}-{month:02d}")
+    print(f"期宣传图 {out}  {W}×{H}  期号 {year}年{month:02d}月第{no}期")
 
 
 if __name__ == "__main__":
